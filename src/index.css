@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+:root {
+  /* Luxury Rose & White Brand Palette */
+  --sunflora-rose: #8c1d40;
+  --sunflora-rose-mid: #b42e57;
+  --sunflora-rose-deep: #4e0f24;
+  --sunflora-rose-soft: #f7d1dc;
+  --sunflora-blush: #fce4ea;
+  --sunflora-blush-light: #fff5f7;
+  --sunflora-petal: #fef0f4;
+  --sunflora-rosegold: #e6b8a2;
+  --sunflora-white: #ffffff;
+  --sunflora-charcoal: #2d141c;
+  --sunflora-muted: #6b4350;
+  --sunflora-border: rgba(140, 29, 64, 0.14);
+
+  /* Legacy CSS variable aliases kept for seamless continuity */
+  --sunflora-forest: #8c1d40;
+  --sunflora-deep: #4e0f24;
+  --sunflora-ivory: #fff5f7;
+  --sunflora-sand: #fce4ea;
+  --sunflora-champagne: #f7d1dc;
+  --sunflora-gold: #b42e57;
+  --sunflora-yellow: #b42e57;
+
+  /* WebGL2 6-bloom hero variables */
+  --bg-page: #fdf0f4;
+  --ink-light: #ffffff;
+  --ink-dark: #4e0f24;
+  --accent-italic: #8c1d40;
+  --u: 1px;
+  --ink-current: #4e0f24;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--sunflora-blush-light);
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--sunflora-blush-light);
+    color: var(--sunflora-charcoal);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--sunflora-rose);
+    outline-offset: 2px;
+  }
+}
+
+.font-editorial {
+  font-family: "Playfair Display", Georgia, Cambria, serif;
+}
+
+.font-ui {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lush rose-and-white silk canvas backing the drifting rose petals */
+.editorial-stage-bg {
+  background: linear-gradient(
+    180deg,
+    #fdf0f4 0%,
+    #fff7f9 18%,
+    #fce6ec 50%,
+    #fff5f7 82%,
+    #fbe1e8 100%
+  );
+}
+
+/* Rich alternating Rose & White surfaces with delicate transparency for floating petals */
+.editorial-wash-ivory {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 245, 247, 0.82) 100%
+  );
+}
+
+.editorial-wash-cream,
+.editorial-wash-champagne,
+.editorial-wash-lavender {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 228, 234, 0.78) 0%,
+    rgba(247, 209, 220, 0.62) 100%
+  );
+}
+
+.editorial-rose-surface {
+  background: linear-gradient(135deg, #64122d 0%, #4e0f24 55%, #3a091a 100%);
+}
+
+.editorial-rose-accent {
+  background: linear-gradient(135deg, #9d244b 0%, #8c1d40 60%, #711533 100%);
+}
+
+.editorial-card-white {
+  background-color: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(140, 29, 64, 0.14);
+  box-shadow: 0 18px 38px -26px rgba(140, 29, 64, 0.24);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.editorial-card-white:hover {
+  border-color: rgba(140, 29, 64, 0.38);
+  box-shadow: 0 24px 48px -24px rgba(140, 29, 64, 0.34);
+  transform: translateY(-3px);
+}
+
+/* Editorial underline link animation */
+.editorial-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.editorial-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1.5px;
+  background-color: currentColor;
+  transform: scaleX(0.36);
+  transform-origin: left center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.72;
+}
+
+.editorial-link:hover::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.editorial-link svg {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.editorial-link:hover svg {
+  transform: translateX(4px);
+}
+
+/* Pinned WebGL2 6-Bouquet Animation Stage */
+.main-scroll-track {
+  position: relative;
+  width: 100%;
+  height: calc(200svh + 2900px);
+  background: #fdf0f4;
+}
+
+.sticky-stage {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100svh;
+  overflow: clip;
+  touch-action: pan-y;
+  background: #fdf0f4;
+}
+
+.gl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.layer-full {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.layer-full button,
+.layer-full a {
+  pointer-events: auto;
+}
+
+.chrome-guard-cover {
+  position: fixed;
+  inset: 0;
+  background: rgba(140, 29, 64, 0.004);
+  pointer-events: none;
+  will-change: transform;
+  z-index: 50;
+}
+
+.nav-arrow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.nav-arrow-btn svg {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.nav-arrow-btn.arrow-prev:hover svg {
+  transform: translateX(-4px);
+}
+
+.nav-arrow-btn.arrow-next:hover svg {
+  transform: translateX(4px);
+}
+
+.cta-link-btn svg {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cta-link-btn:hover svg {
+  transform: translateX(4px);
+}
+
+/* Headline line mask with descender buffer cancelled by negative margin */
+.headline-mask {
+  overflow: hidden;
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+}
+
+.headline-mask-inner {
+  display: block;
+  will-change: transform;
+}
+
+.top-nav-links {
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 680px) {
+  .top-nav-links {
+    display: none;
+  }
+}
+
+.composition-line {
+  white-space: nowrap;
+}
+
+@media (max-width: 619px) {
+  .composition-line {
+    white-space: normal;
+    max-width: 7.6em;
+    margin-left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .editorial-link::after,
+  .editorial-link svg,
+  .editorial-card-white,
+  .nav-arrow-btn svg,
+  .cta-link-btn svg {
+    transition: none;
+  }
+}

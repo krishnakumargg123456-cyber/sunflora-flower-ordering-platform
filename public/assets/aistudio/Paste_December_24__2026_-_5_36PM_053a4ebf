@@ -1,0 +1,1291 @@
+# SUNFLORA — Complete Website Development Master Prompt
+
+## 1. Project Overview
+
+Build a complete, premium, modern, fully functional flower and gifting e-commerce website named **SUNFLORA**.
+
+**Brand tagline:** Flowers, Gifts & Happiness.
+
+**Brand message:** Bringing Smiles, One Gift at a Time.
+
+SUNFLORA is an online platform where customers can discover, purchase, customise and deliver flowers, bouquets, plants, chocolates, personalised gifts, gift hampers and celebration products.
+
+The website should provide the same level of professional presentation, premium experience, page organisation and business functionality expected from a high-quality restaurant website like ÉLÉGANCE, but everything must be designed specifically around the flower and gifting industry.
+
+This must be a real working e-commerce application, not just a static UI or Figma-style design.
+
+### Business model
+
+- Hybrid business model.
+- SUNFLORA-owned inventory.
+- Local florist and gift-shop partner inventory.
+- Initial launch city: Mathura, Uttar Pradesh, India.
+- Website-first platform.
+- Future expansion to additional cities.
+- Currency: INR (₹).
+- Delivery: Local delivery, same-day delivery where available, scheduled delivery and future-date delivery.
+
+---
+
+# 2. Brand Identity and Design System
+
+Create a premium, natural, elegant and memorable visual identity.
+
+### Colour palette
+
+- Forest Green: #24452B
+- Sunflower Yellow: #F5B51B
+- Warm Ivory: #FFF9EC
+- Golden Accent: #D99B48
+- White: #FFFFFF
+- Dark Text: #252A24
+- Muted Text: #77776D
+
+### Typography
+
+- Headings: Playfair Display.
+- Body: Inter.
+- Buttons: Inter Medium/Semibold.
+
+### Logo
+
+Use the approved SUNFLORA logo featuring a variety of flowers and a gift-box concept.
+
+Do not distort, stretch or unnecessarily redesign the logo.
+
+### Visual direction
+
+The website should feel like a real premium florist and gifting brand.
+
+Use:
+- Realistic flower photography.
+- Natural bouquets and flower arrangements.
+- Real florist workspace photography.
+- Beautiful gift packaging.
+- Warm natural lighting.
+- Elegant typography.
+- Premium product presentation.
+- Clean spacing and balanced layouts.
+- Smooth, subtle animations.
+
+Avoid:
+- Generic AI-generated website appearance.
+- Excessive gradients.
+- Excessive glassmorphism.
+- Too many rounded cards.
+- Unnecessary decorative elements.
+- Cartoon-style flowers.
+- Fake product photography.
+- Overloaded homepage sections.
+- Unnecessary animations.
+
+The design should be visually impressive without sacrificing usability.
+
+---
+
+# 3. Website Navigation and Header
+
+Create a premium responsive navigation system.
+
+### Announcement bar
+
+Examples:
+- Beautiful Flowers, Beautiful Moments.
+- Delivering Happiness Across Mathura.
+- Make Every Celebration Special with SUNFLORA.
+
+All announcements should be manageable through the admin dashboard.
+
+### Main navigation
+
+Logo: SUNFLORA
+
+Navigation links:
+
+1. Home
+2. Flowers
+3. Gifts
+4. Combos
+5. Plants
+6. Occasions
+7. Custom Bouquet
+8. About Us
+
+Right-side actions:
+
+- Location selector.
+- Search.
+- Account.
+- Wishlist.
+- Shopping cart.
+
+Show cart item count dynamically.
+
+### Navigation behaviour
+
+- Sticky header while scrolling.
+- Premium mega menu for Flowers, Gifts and Occasions.
+- Responsive mobile hamburger menu.
+- Search dropdown with product suggestions.
+- Location selection for Mathura.
+- Easy navigation to all important pages.
+
+---
+
+# 4. Homepage — Complete Structure
+
+Create a visually attractive homepage with the following sections in this order.
+
+## Section 1: Hero Section
+
+Create a premium full-width hero section featuring a beautiful, realistic flower arrangement.
+
+Main heading:
+
+"A Little Gift, A Lot of Happiness."
+
+Description:
+
+"From beautiful fresh flowers to thoughtful gifts, make every special moment unforgettable with SUNFLORA."
+
+Primary CTA: Shop Flowers
+
+Secondary CTA: Explore Gifts
+
+Additional elements:
+- Beautiful bouquet photography.
+- Natural background.
+- Elegant typography.
+- Small promotional text.
+- Subtle entrance animation.
+- Optional second hero slide for seasonal collections.
+
+The hero must immediately communicate that SUNFLORA sells flowers and gifts.
+
+## Section 2: Shop by Category
+
+Display visually attractive category collections.
+
+Categories:
+
+1. Fresh Flowers
+2. Rose Bouquets
+3. Sunflowers
+4. Lilies
+5. Orchids
+6. Carnations
+7. Mixed Flower Bouquets
+8. Flower Baskets
+9. Gift Hampers
+10. Chocolates
+11. Soft Toys
+12. Personalised Gifts
+13. Indoor Plants
+14. Flower & Gift Combos
+
+Each category should have:
+- Realistic category image.
+- Category name.
+- Short description where appropriate.
+- Clickable navigation.
+- Responsive grid or carousel.
+
+## Section 3: Bestselling Products
+
+Display featured products in an elegant product grid.
+
+Sample products:
+
+- Classic Red Rose Bouquet.
+- Sunshine Sunflower Bouquet.
+- Pink Rose Arrangement.
+- White Lily Bouquet.
+- Mixed Seasonal Flower Bouquet.
+- Orchid Elegance Arrangement.
+- Chocolate Celebration Box.
+- Premium Teddy Bear.
+- Elegant Gift Hamper.
+- Rose & Chocolate Combo.
+
+Each product card should display:
+
+- Product image.
+- Product name.
+- Price.
+- Original price, only when a real discount exists.
+- Discount label, where applicable.
+- Wishlist button.
+- Quick view.
+- Add to Cart.
+- View Details.
+- Availability status.
+
+Products and prices must come from the database, not hardcoded fake data.
+
+## Section 4: Shop by Occasion
+
+Create a dedicated occasion-shopping section.
+
+Occasions:
+
+- Birthday.
+- Anniversary.
+- Valentine's Day.
+- Wedding.
+- Engagement.
+- Congratulations.
+- Thank You.
+- Friendship Day.
+- Get Well Soon.
+- Housewarming.
+- Festivals.
+- Just Because.
+
+Every occasion should open a collection of relevant products.
+
+## Section 5: Fresh Flowers Collection
+
+Create a dedicated visual section showcasing fresh flowers.
+
+Flower types:
+
+- Roses: Red, Pink, White, Yellow.
+- Sunflowers.
+- Lilies.
+- Orchids.
+- Carnations.
+- Gerberas.
+- Tulips, where available.
+- Seasonal flowers.
+- Mixed flowers.
+- Premium exotic arrangements.
+
+Allow filtering by:
+- Flower type.
+- Colour.
+- Price.
+- Bouquet size.
+- Availability.
+- Delivery date.
+
+Clearly show availability because seasonal flowers may not always be in stock.
+
+## Section 6: Same-Day Flower Delivery
+
+Heading:
+
+"Fresh Flowers, Delivered with Love."
+
+Explain SUNFLORA's local delivery service in Mathura.
+
+Include:
+- PIN code checker.
+- Delivery date selector.
+- Available delivery slots.
+- Same-day delivery eligibility.
+- Delivery charges.
+- Estimated delivery time.
+
+Do not promise same-day delivery when stock, seller capacity or delivery availability does not support it.
+
+## Section 7: Build Your Own Bouquet
+
+This should be one of SUNFLORA's signature features.
+
+Allow customers to create personalised bouquets.
+
+Steps:
+
+1. Select flower type.
+2. Choose flower colours.
+3. Select the quantity.
+4. Select bouquet size.
+5. Choose wrapping paper.
+6. Select ribbon colour.
+7. Add a greeting card.
+8. Write a personal message.
+9. Preview the bouquet.
+10. Add to Cart.
+
+Show a live price calculation based on selected options.
+
+Only offer combinations supported by available inventory.
+
+## Section 8: Flowers + Gifts Combos
+
+Create attractive combo collections.
+
+Examples:
+
+- Rose Bouquet + Chocolates.
+- Sunflower Bouquet + Teddy Bear.
+- Flowers + Personalised Mug.
+- Anniversary Flower Box + Greeting Card.
+- Birthday Hamper + Flowers.
+- Premium Rose Bouquet + Cake, where available.
+- Lily Bouquet + Chocolate Box.
+
+Customers should be able to explore combo details and add available combinations to their cart.
+
+## Section 9: Personalised Gifts
+
+Display products that customers can customise.
+
+- Personalised Mugs.
+- Photo Frames.
+- Custom Cushions.
+- Greeting Cards.
+- Photo Gifts.
+- Personalised Gift Boxes.
+- Name-based Gifts.
+- Custom Hampers.
+
+Features:
+- Upload photograph where required.
+- Enter custom text.
+- Preview personalisation.
+- Display production time.
+- Show availability and delivery estimate.
+
+## Section 10: Premium Gift Collection
+
+Create an elegant collection of premium gifts.
+
+Examples:
+- Luxury Gift Hampers.
+- Premium Flower Boxes.
+- Elegant Flower Baskets.
+- Chocolate Hampers.
+- Celebration Boxes.
+- Special Occasion Gifts.
+
+Use sophisticated product photography.
+
+## Section 11: Plants & Green Gifts
+
+Include:
+
+- Indoor Plants.
+- Flowering Plants.
+- Succulents.
+- Decorative Plants.
+- Money Plants.
+- Plant Gift Sets.
+- Plant Pots and Accessories.
+
+Provide plant care instructions on product detail pages.
+
+## Section 12: How SUNFLORA Works
+
+Display four simple steps:
+
+1. Discover — Explore beautiful flowers and gifts.
+2. Choose — Select your favourite products.
+3. Personalise — Add messages and custom details.
+4. Deliver — Send happiness to your loved ones.
+
+Use clean illustrations or subtle icons.
+
+## Section 13: Why Choose SUNFLORA?
+
+Show genuine business benefits:
+
+- Beautiful Flower Collections.
+- Carefully Prepared Orders.
+- Local Florist Partnerships.
+- Personalised Gift Options.
+- Scheduled Delivery.
+- Easy Online Ordering.
+- Order Tracking.
+- Customer Support.
+
+Only display benefits that the business actually provides.
+
+## Section 14: Featured Collection / Seasonal Showcase
+
+Create a dynamic promotional section controlled by the admin dashboard.
+
+Examples:
+- Valentine's Collection.
+- Spring Flowers.
+- Birthday Specials.
+- Wedding Collection.
+- Festival Gifts.
+- New Arrivals.
+
+Allow the admin to change banners, images, products and promotional text.
+
+## Section 15: Customer Reviews
+
+Display authentic customer feedback.
+
+Include:
+- Customer name.
+- Review.
+- Product purchased.
+- Rating.
+- Review date.
+
+Only show verified customer reviews. Do not create fake testimonials.
+
+## Section 16: Gift Inspiration / Journal
+
+Create a blog and inspiration section.
+
+Topics:
+- How to Choose the Perfect Bouquet.
+- Meaning of Different Rose Colours.
+- Best Flowers for Anniversaries.
+- Birthday Gift Ideas.
+- Flower Care Tips.
+- How to Keep Fresh Flowers Longer.
+- Plant Care Guides.
+
+Each article should have its own page.
+
+## Section 17: Newsletter
+
+Heading:
+
+"Stay Close to Beautiful Moments."
+
+Allow visitors to subscribe using their email address.
+
+Include validation, success messages and subscription management.
+
+## Section 18: Footer
+
+Include:
+
+SUNFLORA logo and tagline.
+
+Shop:
+- Flowers.
+- Gifts.
+- Combos.
+- Plants.
+- Occasions.
+
+Customer Support:
+- Contact Us.
+- FAQs.
+- Track Order.
+- Delivery Information.
+- Returns and Refunds.
+
+Company:
+- About SUNFLORA.
+- Our Story.
+- Partner With Us.
+- Blog.
+
+Policies:
+- Privacy Policy.
+- Terms & Conditions.
+- Shipping Policy.
+- Cancellation Policy.
+- Refund Policy.
+
+Also include:
+- Social media links.
+- Email.
+- Contact number.
+- Mathura location.
+- Copyright information.
+
+---
+
+# 5. Complete Website Pages
+
+Do not build only the homepage. Create separate, fully functional pages.
+
+### Customer-facing pages
+
+1. Home
+2. All Flowers
+3. Flower Category Details
+4. All Gifts
+5. Gift Category Details
+6. Combos
+7. Plants
+8. Occasions
+9. Custom Bouquet Builder
+10. Product Details
+11. Search Results
+12. Wishlist
+13. Shopping Cart
+14. Checkout
+15. Payment Result
+16. My Account
+17. My Orders
+18. Order Details
+19. Track Order
+20. My Addresses
+21. My Reviews
+22. About Us
+23. Contact Us
+24. FAQs
+25. Blog
+26. Individual Blog Details
+27. Privacy Policy
+28. Terms and Conditions
+29. Shipping Policy
+30. Refund and Cancellation Policy
+
+Every page must maintain the same SUNFLORA design identity.
+
+---
+
+# 6. Product Details Page
+
+Create a premium product detail experience.
+
+Include:
+
+- Product image gallery.
+- Multiple product photographs.
+- Product name.
+- Price.
+- Discount, when applicable.
+- Product description.
+- Flower type.
+- Colour.
+- Bouquet size.
+- Available quantity.
+- Product specifications.
+- Care instructions.
+- Delivery PIN code checker.
+- Delivery date selector.
+- Available delivery slots.
+- Greeting card message.
+- Personalisation options.
+- Add to Cart.
+- Buy Now.
+- Add to Wishlist.
+- Customer reviews.
+- Related products.
+
+For flowers, also show:
+- Approximate stem count.
+- Bouquet dimensions.
+- Flower freshness information where verified.
+- Seasonal substitution policy.
+- Care and handling information.
+
+---
+
+# 7. Search, Filters and Discovery
+
+Create a powerful search experience.
+
+Search by:
+- Product name.
+- Flower type.
+- Colour.
+- Occasion.
+- Gift type.
+- Category.
+
+Add:
+- Live search suggestions.
+- Recent searches.
+- Popular searches.
+- No-result state.
+- Product filters.
+- Sorting by price, popularity and newest.
+
+---
+
+# 8. Shopping Cart and Checkout
+
+Create a complete shopping experience.
+
+### Cart
+
+- Add products.
+- Remove products.
+- Update quantities.
+- Apply coupons.
+- Show subtotal.
+- Show delivery charges.
+- Show discount.
+- Show final total.
+- Check product availability.
+
+### Checkout
+
+Collect:
+
+- Customer details.
+- Recipient details.
+- Delivery address.
+- PIN code.
+- Delivery date.
+- Delivery slot.
+- Gift message.
+- Special delivery instructions.
+
+Support:
+- Delivery to another person.
+- Scheduled delivery.
+- Gift orders.
+- Order summary.
+
+### Payments
+
+Integrate Razorpay for supported payment methods.
+
+- UPI.
+- Cards.
+- Net banking.
+- Other Razorpay-supported methods.
+- Cash on Delivery, only if enabled by the business.
+
+Payment must be verified securely by the backend before confirming an order.
+
+Never trust payment success based only on the frontend response.
+
+---
+
+# 9. Order Tracking System
+
+Create a professional order tracking page.
+
+Order stages:
+
+1. Order Placed.
+2. Payment Confirmed.
+3. Order Accepted.
+4. Preparing Your Flowers.
+5. Ready for Dispatch.
+6. Out for Delivery.
+7. Delivered.
+
+Display:
+- Order ID.
+- Product information.
+- Delivery address.
+- Expected delivery date.
+- Current order status.
+- Status history.
+- Support contact.
+
+Update tracking information from the backend.
+
+---
+
+# 10. Authentication and Customer Account
+
+Use Clerk authentication.
+
+Support:
+- Sign up.
+- Sign in.
+- Sign out.
+- User profile.
+- Account settings.
+- Saved addresses.
+- Order history.
+- Wishlist.
+- Reviews.
+- Notification preferences.
+
+Keep authentication secure.
+
+---
+
+# 11. Admin Dashboard
+
+Build a complete professional SUNFLORA Admin Dashboard.
+
+The dashboard should be a separate application area with its own navigation and layout.
+
+### Dashboard overview
+
+Display:
+- Total orders.
+- Total revenue.
+- Pending orders.
+- Completed orders.
+- Cancelled orders.
+- Active products.
+- Active sellers.
+- Delivery status.
+- Recent orders.
+- Sales analytics.
+
+Use accurate database-backed statistics.
+
+### Product management
+
+Admin can:
+
+- Add products.
+- Edit products.
+- Delete or archive products.
+- Upload product images.
+- Set prices.
+- Manage discounts.
+- Manage categories.
+- Manage stock.
+- Enable or disable products.
+- Mark featured products.
+- Manage seasonal collections.
+
+### Category management
+
+- Create categories.
+- Edit categories.
+- Upload category images.
+- Organise subcategories.
+- Control homepage category visibility.
+
+### Order management
+
+- View all orders.
+- Search orders.
+- Filter orders.
+- View order details.
+- Update order status.
+- Assign seller.
+- Assign delivery partner.
+- Process cancellation requests.
+- Manage refunds.
+- View payment status.
+
+### Seller management
+
+- Add sellers.
+- Approve seller applications.
+- Suspend sellers.
+- Manage seller profiles.
+- View seller products.
+- Manage seller commissions.
+- Track seller orders.
+- Review seller performance.
+
+### Delivery management
+
+- Manage delivery partners.
+- Assign deliveries.
+- Manage delivery zones.
+- Configure delivery charges.
+- Configure delivery slots.
+- Manage PIN code availability.
+- Set same-day delivery cut-off times.
+- Track delivery progress.
+
+### Website content management
+
+Admin should be able to update:
+
+- Hero banners.
+- Homepage sections.
+- Promotional banners.
+- Featured products.
+- Occasion collections.
+- Announcements.
+- Blog posts.
+- FAQs.
+- Footer content.
+- Contact details.
+
+### City management
+
+Initially operate in Mathura.
+
+Build the system so additional cities can be added later through the admin dashboard without redesigning the application.
+
+---
+
+# 12. Seller Dashboard
+
+Local florists and gift shops should have their own dashboard.
+
+Seller features:
+
+- Seller registration.
+- Business profile.
+- Store information.
+- Application status.
+- Product management.
+- Product image uploads.
+- Inventory management.
+- Incoming orders.
+- Accept or reject orders.
+- Update preparation status.
+- Order history.
+- Sales reports.
+- Commission information.
+- Payout history.
+- Availability settings.
+
+Sellers should only access their own business information and assigned orders.
+
+Admin controls seller approval and account status.
+
+---
+
+# 13. Delivery Partner Dashboard
+
+Create a separate delivery interface.
+
+Features:
+
+- Delivery partner profile.
+- Assigned deliveries.
+- Order information.
+- Customer delivery address.
+- Delivery contact details.
+- Delivery instructions.
+- Update delivery status.
+- Delivery history.
+- Completed deliveries.
+
+Do not expose unnecessary customer information.
+
+---
+
+# 14. Location and Mathura Delivery System
+
+SUNFLORA initially launches in Mathura, Uttar Pradesh, India.
+
+Build a location-aware delivery system.
+
+Features:
+
+- Default launch city: Mathura.
+- PIN code availability checker.
+- Serviceable delivery zones.
+- Local seller availability.
+- Product-specific availability.
+- Delivery charges.
+- Delivery date.
+- Delivery time slots.
+- Same-day delivery eligibility.
+- Scheduled delivery.
+- Delivery capacity management.
+
+Admin should be able to configure delivery areas, charges and availability.
+
+Do not hardcode all Mathura PIN codes as serviceable. Maintain a configurable database of supported delivery PIN codes and zones.
+
+Future cities should be manageable independently.
+
+---
+
+# 15. Important Advanced Features
+
+Implement the following features in suitable development phases.
+
+### A. Custom Bouquet Builder
+
+Allow customers to create their own flower arrangements with live pricing and availability.
+
+### B. Gift Reminder
+
+Allow customers to save important occasions and receive reminders if they opt in.
+
+### C. Surprise Delivery
+
+Allow customers to place a gift order for another recipient with a personal message.
+
+### D. Scheduled Delivery
+
+Allow future delivery dates and available time slots.
+
+### E. Smart Gift Assistant
+
+Create a gift discovery assistant that suggests suitable products based on:
+
+- Occasion.
+- Recipient relationship.
+- Budget.
+- Gift category.
+- Product availability.
+
+It should recommend only actual products available in the database.
+
+### F. Coupon System
+
+- Percentage discounts.
+- Fixed discounts.
+- Minimum order value.
+- Expiry dates.
+- Usage limits.
+- Category-specific coupons.
+
+### G. Reviews and Ratings
+
+Allow verified customers to review delivered products.
+
+### H. Notifications
+
+Provide order and delivery updates through supported email or messaging integrations, with customer consent.
+
+### I. Recently Viewed Products
+
+Save recently viewed items for signed-in customers.
+
+### J. Related Products
+
+Recommend related bouquets, gifts and combos.
+
+---
+
+# 16. Technical Architecture
+
+Build the application using a scalable monorepo architecture.
+
+### Frontend
+
+- Next.js with App Router.
+- TypeScript.
+- Tailwind CSS.
+- Framer Motion.
+- Lucide React.
+- Zustand for cart and UI state.
+- Axios for API requests.
+- Zod for validation.
+- Clerk for authentication.
+
+### Backend
+
+- Node.js.
+- Express.js.
+- TypeScript.
+- MongoDB.
+- Mongoose.
+- Zod.
+- Clerk Express.
+- Razorpay.
+- Cloudinary for image storage.
+
+### Project structure
+
+Create this architecture:
+
+sunflora/
+│
+├── apps/
+│   ├── web/
+│   │   ├── public/
+│   │   │   ├── images/
+│   │   │   ├── icons/
+│   │   │   └── logo/
+│   │   └── src/
+│   │       ├── app/
+│   │       │   ├── (store)/
+│   │       │   │   ├── page.tsx
+│   │       │   │   ├── flowers/
+│   │       │   │   ├── gifts/
+│   │       │   │   ├── combos/
+│   │       │   │   ├── plants/
+│   │       │   │   ├── occasions/
+│   │       │   │   ├── product/
+│   │       │   │   ├── custom-bouquet/
+│   │       │   │   ├── cart/
+│   │       │   │   ├── checkout/
+│   │       │   │   ├── wishlist/
+│   │       │   │   ├── track-order/
+│   │       │   │   ├── about/
+│   │       │   │   ├── contact/
+│   │       │   │   └── blog/
+│   │       │   ├── account/
+│   │       │   ├── admin/
+│   │       │   ├── seller/
+│   │       │   └── delivery/
+│   │       │
+│   │       ├── components/
+│   │       │   ├── layout/
+│   │       │   ├── home/
+│   │       │   ├── products/
+│   │       │   ├── cart/
+│   │       │   ├── checkout/
+│   │       │   ├── bouquet-builder/
+│   │       │   ├── dashboard/
+│   │       │   └── common/
+│   │       │
+│   │       ├── hooks/
+│   │       ├── lib/
+│   │       ├── services/
+│   │       ├── store/
+│   │       ├── types/
+│   │       └── utils/
+│   │
+│   └── api/
+│       └── src/
+│           ├── config/
+│           ├── middleware/
+│           ├── modules/
+│           │   ├── auth/
+│           │   ├── users/
+│           │   ├── sellers/
+│           │   ├── products/
+│           │   ├── categories/
+│           │   ├── inventory/
+│           │   ├── cart/
+│           │   ├── orders/
+│           │   ├── payments/
+│           │   ├── deliveries/
+│           │   ├── reviews/
+│           │   ├── coupons/
+│           │   ├── notifications/
+│           │   ├── locations/
+│           │   ├── banners/
+│           │   └── analytics/
+│           ├── utils/
+│           ├── app.ts
+│           └── server.ts
+│
+├── packages/
+│   └── shared/
+│       ├── types/
+│       ├── constants/
+│       └── validators/
+│
+├── docs/
+├── package.json
+└── README.md
+
+Adapt the structure if necessary, but maintain separation of concerns and reusable modules.
+
+---
+
+# 17. Database Design
+
+Create appropriate MongoDB models and relationships for:
+
+- Users.
+- Sellers.
+- Products.
+- Categories.
+- Inventory.
+- Carts.
+- Orders.
+- Payments.
+- Deliveries.
+- Addresses.
+- Wishlists.
+- Reviews.
+- Coupons.
+- Notifications.
+- Delivery Zones.
+- PIN Codes.
+- Gift Reminders.
+- Banners.
+- Blog Posts.
+
+Products should support:
+
+- Own inventory.
+- Partner-seller inventory.
+- Multiple images.
+- Product categories.
+- Product variants.
+- Pricing.
+- Stock.
+- City availability.
+- Seller association.
+- Personalisation options.
+- Seasonal availability.
+- Active/inactive status.
+
+Every order should preserve the product name, price, quantity and selected customisation at the time of purchase.
+
+Use secure backend validation and role-based access control.
+
+---
+
+# 18. Security and Business Logic
+
+Implement:
+
+- Server-side authentication checks.
+- Role-based permissions.
+- Secure payment verification.
+- Input validation.
+- API rate limiting.
+- Secure environment variables.
+- Error handling.
+- Logging.
+- Image upload validation.
+- Order status validation.
+- Inventory consistency.
+- Payment webhook verification.
+- Idempotent payment/order processing.
+
+Never expose secret keys in frontend code.
+
+Never allow customers or sellers to access admin-only APIs.
+
+---
+
+# 19. Design Requirements for Every Page
+
+Every page should have:
+
+- Consistent header and footer.
+- Proper spacing.
+- High-quality imagery.
+- Responsive layouts.
+- Loading states.
+- Empty states.
+- Error states.
+- Success messages.
+- Accessible buttons and forms.
+- Clear page headings.
+- Useful navigation.
+- SEO metadata.
+
+Use real-looking product photography and consistent image ratios.
+
+Product cards should be clean and premium, not excessively decorated.
+
+Use smooth animations only where they improve the experience.
+
+Support desktop, tablet and mobile devices.
+
+---
+
+# 20. SEO and Performance
+
+Implement:
+
+- SEO-friendly URLs.
+- Page titles and descriptions.
+- Open Graph metadata.
+- Product structured data.
+- Local business structured data when business information is verified.
+- Sitemap.
+- Robots.txt.
+- Optimised images.
+- Lazy loading.
+- Proper image dimensions.
+- Fast navigation.
+- Accessible semantic HTML.
+- Core Web Vitals optimisation.
+
+Target location: Mathura, Uttar Pradesh, India.
+
+---
+
+# 21. Development Phases
+
+Build SUNFLORA step by step.
+
+### Phase 1 — Foundation
+- Create monorepo.
+- Configure Next.js.
+- Configure Express.
+- Configure MongoDB.
+- Configure Tailwind.
+- Set up authentication.
+- Create shared types.
+- Establish the design system.
+
+### Phase 2 — Complete Frontend
+- Header.
+- Navigation.
+- Homepage.
+- Category pages.
+- Product listing.
+- Product details.
+- About and contact pages.
+- Responsive layouts.
+
+### Phase 3 — Shopping Experience
+- Search.
+- Filters.
+- Wishlist.
+- Cart.
+- Checkout.
+- Coupon system.
+- Custom bouquet builder.
+
+### Phase 4 — Backend and Authentication
+- Database models.
+- API modules.
+- Customer accounts.
+- Authentication.
+- Product APIs.
+- Inventory APIs.
+- Order APIs.
+
+### Phase 5 — Payments and Delivery
+- Razorpay integration.
+- Payment verification.
+- Mathura delivery zones.
+- PIN code checking.
+- Scheduled delivery.
+- Order tracking.
+
+### Phase 6 — Admin Dashboard
+- Analytics.
+- Products.
+- Categories.
+- Orders.
+- Sellers.
+- Delivery.
+- Website content.
+- City management.
+
+### Phase 7 — Seller and Delivery Dashboards
+- Seller onboarding.
+- Inventory management.
+- Order processing.
+- Delivery assignment.
+- Delivery tracking.
+
+### Phase 8 — Advanced Features
+- Gift reminders.
+- Smart gift assistant.
+- Notifications.
+- Personalised gifts.
+- Reviews.
+- Seasonal campaigns.
+
+### Phase 9 — Testing and Deployment
+- Test all pages.
+- Test API endpoints.
+- Test checkout.
+- Test payment verification.
+- Test user permissions.
+- Test mobile responsiveness.
+- Fix errors.
+- Deploy frontend and backend.
+
+---
+
+# 22. Final Instructions to the AI Developer
+
+Do not create just a homepage or a visual prototype.
+
+Build a complete, production-oriented SUNFLORA flower and gifting platform.
+
+Follow these rules:
+
+1. Study the supplied ÉLÉGANCE website as a design reference for its overall premium business-website experience and page presentation. Do not copy its restaurant-specific content.
+2. Translate the same level of polish and functionality into the flower and gifting industry.
+3. Keep SUNFLORA's brand identity consistent on every page.
+4. Prioritise real flower and gift photography.
+5. Build reusable components.
+6. Connect frontend features to backend APIs.
+7. Use MongoDB for persistent data.
+8. Make cart, wishlist, search, filters, checkout and dashboards functional.
+9. Do not use fake payment success or fake order tracking.
+10. Do not hardcode delivery availability.
+11. Keep Mathura as the initial operating city.
+12. Make future city expansion configurable.
+13. Ensure admin, seller, customer and delivery partner permissions are separate.
+14. Use realistic seed products only for development and label demo content appropriately.
+15. Do not leave buttons that do nothing.
+16. Do not leave important pages unfinished.
+17. Fix build errors before moving to the next phase.
+18. Maintain a professional, natural and premium design.
+
+**First, establish the complete architecture and design system. Then build the homepage with polished visuals and working navigation. After that, continue page by page, integrating the backend and business logic.**
+
+The final result should feel like a real, established flower and gifting brand — not a generic AI-generated e-commerce template.
+
+**SUNFLORA — Flowers, Gifts & Happiness.**

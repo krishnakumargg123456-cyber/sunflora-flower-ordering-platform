@@ -1,0 +1,703 @@
+Ab hum SUNFLORA 🌻 ko ek complete professional Flowers & Gifts Ordering Platform ke roop mein develop karenge — jiska ordering experience Swiggy/Zomato jaisa easy ho, lekin design aur branding ek premium gifting brand jaisi ho.
+
+Mera goal hai ki SUNFLORA sirf ek shopping website na lage, balki ek aisa platform ho jahan koi bhi person apne special moments ke liye flowers, gifts aur surprises order kar sake.
+1. SUNFLORA – Complete Website Concept
+SUNFLORA 🌻
+Flowers, Gifts & Happiness.
+
+Make Every Moment Special.
+18
+Website ka main concept:
+- Flowers aur bouquets order karna.
+- Gifts aur personalised products order karna.
+- Flowers + Gifts combo banana.
+- Local flower shops aur gift suppliers se products available karana.
+- Same-day aur scheduled delivery.
+- Order tracking aur online payment.
+Meri recommendation: shuru mein apne selected products ke saath local florists aur gift suppliers ko bhi platform se connect karna. Isse variety badhegi aur inventory ka pressure kam hoga.
+2. Complete Homepage Design
+Homepage sabse important hoga. Main ise premium, natural aur clean design dunga. Har section ka apna purpose hoga.
+🌻 SUNFLORA
+Home
+
+Flowers
+
+Gifts
+
+Combos
+
+Occasions
+immanuelflorist.com
+MAKE SOMEONE SMILE
+A Little Gift, A Lot of Happiness.
+Beautiful flowers and thoughtful gifts for every special moment.
+Explore Collection →
+Shop by Category
+Flowers
+Gifts
+Combos
+Bestsellers
+Pink Rose Bouquet
+
+₹699 onwards
+Chocolate Hamper
+
+₹499 onwards
+Create Your Own Bouquet
+Choose flowers, wrapping and a personal message.
+
+Build Your Bouquet →
+Made for Every Occasion
+Birthday
+Anniversary
+SUNFLORA
+Flowers, Gifts & Happiness.
+
+About · Contact · Help · Policies
+Homepage ka proposed visual direction – final website mein responsive navigation, functional search aur real product data hoga.
+Homepage ke sections ka order:
+1. Navbar and location selection.
+2. Hero banner.
+3. Shop by Category.
+4. Bestselling Products.
+5. Same-Day Delivery.
+6. Shop by Occasion.
+7. Build Your Own Bouquet.
+8. Flowers + Gifts Combos.
+9. Recommended for You.
+10. Customer Reviews.
+11. Newsletter and Footer.
+3. Product Categories – Complete Catalogue
+SUNFLORA par products ko properly organise karna hoga.
+A. Flowers
+- Roses
+- Sunflowers
+- Lilies
+- Orchids
+- Tulips
+- Carnations
+- Mixed Bouquets
+B. Gifts
+- Teddy Bears
+- Chocolates
+- Perfumes
+- Photo Frames
+- Personalised Mugs
+- Gift Hampers
+- Jewellery and Accessories
+C. Flower + Gift Combos
+- Rose + Teddy
+- Rose + Chocolate
+- Flowers + Cake
+- Flowers + Greeting Card
+- Flowers + Gift Hamper
+D. Occasion Gifts
+- Birthday
+- Anniversary
+- Wedding
+- Valentine's Day
+- Congratulations
+- Thank You
+- Festival Gifts
+4. Important Customer Pages
+Website par sirf homepage nahi, ye complete pages honge.
+Page	Function
+Home	Main shopping experience
+All Flowers	Flower catalogue
+All Gifts	Gift catalogue
+Combos	Combined products
+Occasion	Occasion-wise shopping
+Product Details	Photos, price, details
+Custom Bouquet	Create your own bouquet
+Search Results	Search and filters
+Cart	Selected products
+Checkout	Address and payment
+Order Tracking	Live order status
+My Account	Profile and addresses
+My Orders	Previous and current orders
+Wishlist	Saved products
+Help & Support	Customer assistance
+5. Product Details Page
+Jab customer kisi bouquet par click karega, toh usko complete product details milengi.
+la-flora.framer.website
+Product page mein:
+- Multiple product photos.
+- Product name and description.
+- Price and available offers.
+- Flower quantity and bouquet size.
+- Available colours.
+- Delivery date selection.
+- Personalised message.
+- Add to Cart.
+- Buy Now.
+- Similar Products.
+Special feature: Customer delivery date aur address enter karega toh system us area mein product availability check karega.
+6. Build Your Own Bouquet – SUNFLORA ka special feature
+Signature feature
+Customer apna bouquet khud create kar sakega.
+
+Step-by-step experience:
+1. Flower type select karega.
+2. Flower colour select karega.
+3. Flowers ki quantity choose karega.
+4. Wrapping paper select karega.
+5. Ribbon select karega.
+6. Greeting card add karega.
+7. Custom message likhega.
+8. Final bouquet preview aur price dekhega.
+Is feature mein price automatically calculate hoga.
+7. Order System – Swiggy/Zomato jaisa
+Customer order place karega toh ye flow hoga:
+1. Order Placed
+   
+   Customer payment aur order confirmation.
+2. Order Accepted
+   
+   Florist ya seller order accept karega.
+3. Preparing Your Order
+   
+   Flowers arrange honge aur gifts pack honge.
+4. Ready for Pickup
+   
+   Delivery partner ko order assign hoga.
+5. Out for Delivery
+   
+   Customer delivery status aur location track kar sakega.
+6. Delivered
+   
+   Delivery confirmation aur customer review.
+Other important options:
+- Schedule Delivery.
+- Surprise Delivery.
+- Delivery Instructions.
+- Contact Support.
+- Cancel Order (eligible stages par).
+- Refund Status.
+8. Four Different Dashboards
+SUNFLORA ko properly operate karne ke liye alag-alag dashboards banenge.
+1. Admin Dashboard
+Main Control
+yscale.studio
+Admin ke kaam:
+- Total sales and revenue.
+- All orders management.
+- Customer management.
+- Seller approval.
+- Delivery partner management.
+- Product and category management.
+- Coupons and discounts.
+- Refunds and complaints.
+- Commission management.
+- Website banners and homepage control.
+- Reports and analytics.
+2. Seller / Florist Dashboard
+aijourn.com
+Seller ke kaam:
+- Register and store profile.
+- Add and edit products.
+- Upload product photos.
+- Update stock.
+- Update prices.
+- Accept or reject orders.
+- Prepare orders.
+- Manage availability.
+- View earnings and orders.
+3. Delivery Partner Dashboard
+dribbble.com
+Delivery partner ke kaam:
+- Assigned orders.
+- Pickup location.
+- Customer address.
+- Navigation.
+- Delivery status.
+- Delivery confirmation.
+- Earnings history.
+4. Customer Dashboard
+codester.com
+Customer ke kaam:
+- My Profile.
+- My Orders.
+- Track Order.
+- Saved Addresses.
+- Wishlist.
+- Payment History.
+- Coupons.
+- Reviews.
+- Support.
+9. Advanced Features
+Ye features SUNFLORA ko ek advanced project banayenge.
+Feature	Description
+Location Detection	Customer ke nearby delivery availability
+Smart Search	Product, colour aur occasion search
+Product Filters	Price, rating, category
+Real-time Inventory	Stock availability
+Live Tracking	Delivery partner location
+AI Gift Assistant	Occasion aur budget ke according gift suggestions
+Gift Reminder	Important dates ke reminders
+Personalised Cards	Customer ka custom message
+Subscription	Weekly/monthly flowers
+Reviews	Product and seller ratings
+Offers	Coupons and referral rewards
+WhatsApp Notifications	Order updates
+Ek extra idea: Gift Assistant mein customer likhega, "Mujhe apne friend ke birthday ke liye ₹1000 ke andar gift chahiye." System matching products suggest karega.
+10. Technology Stack
+Tumhare project ke liye meri recommended technology architecture:
+Frontend
+Next.js + TypeScript
+
+Tailwind CSS, Framer Motion, responsive UI.
+Backend
+Node.js + Express.js
+
+REST APIs, business logic, order processing.
+Database
+MongoDB + Mongoose
+
+Users, products, sellers, orders, payments, inventory.
+Authentication
+Clerk
+
+Login, signup and role-based access.
+Payment
+Razorpay
+
+Online payment and payment verification.
+Other Services
+Cloudinary, Google Maps, Firebase
+
+Images, location, maps and notifications.
+11. SUNFLORA ka Design System
+Logo ke according complete website ka colour system consistent hona chahiye.
+Brand Colour Palette
+Forest Green#24452B
+Sunflower#F5B51B
+Ivory#FFF9EC
+Golden#D99B48
+Typography
+- Headings: Playfair Display
+- Body: Inter
+- Buttons: Inter SemiBold
+Design principles
+- Natural product photography.
+- Clean white/cream backgrounds.
+- Subtle animations.
+- Rounded product cards.
+- Clear navigation.
+- Minimal icons.
+- Mobile-first responsive design.
+Website AI-generated template jaisi nahi lagni chahiye. Real florist photography, consistent product images aur carefully designed sections use karenge.
+12. Database Structure
+MongoDB mein major collections ye rahengi:
+Collection	Data
+Users	Customer and account details
+Sellers	Florist and shop information
+Products	Flowers and gifts
+Categories	Product categories
+Inventory	Product stock
+CustomBouquets	Custom selections
+Cart	Customer cart
+Orders	Order details
+Payments	Payment records
+Deliveries	Delivery status
+Addresses	Customer addresses
+Reviews	Ratings and feedback
+Coupons	Offers and discounts
+Notifications	Order notifications
+13. Business Model – SUNFLORA paise kaise kamayega?
+1. Product Margin: Products purchase price se higher selling price par sell karna.
+2. Seller Commission: Partner florists ke orders par commission.
+3. Delivery Charges: Applicable delivery fees.
+4. Premium Gift Packaging: Special packaging charges.
+5. Subscription: Regular flower delivery plans.
+6. Corporate Gifting: Companies ke bulk gift orders.
+14. Development Roadmap
+Meri recommendation hai ki hum saari functionality ek saath develop na karein. Phases mein banayein.
+1. Phase 1 – Brand & UI
+   
+   Logo, colour palette, homepage, navbar, responsive design.
+2. Phase 2 – Shopping System
+   
+   Categories, product listing, product details, search, filters, wishlist and cart.
+3. Phase 3 – Authentication & Checkout
+   
+   Clerk login, address management, Razorpay and order placement.
+4. Phase 4 – Admin Dashboard
+   
+   Products, users, sellers, orders, inventory and analytics.
+5. Phase 5 – Seller & Delivery System
+   
+   Seller dashboard, delivery assignments and order tracking.
+6. Phase 6 – Advanced Features
+   
+   Bouquet builder, AI gift assistant, subscriptions and notifications.
+7. Phase 7 – Testing & Launch
+   
+   Security, mobile testing, payment verification, deployment and production launch.
+15. SUNFLORA ka final vision
+15
+Area	Final Direction
+Brand	SUNFLORA
+Industry	Flowers & Gifts
+Platform	E-commerce + Marketplace
+Target Market	India
+Main Customers	Gift and flower buyers
+Main USP	Flowers, Gifts and Custom Combos
+Ordering	Online
+Delivery	Local and scheduled
+Revenue	Product margins + commission
+16. Ab actual development shuru karte hain
+Mere according pehle customer-facing website ko perfect banana chahiye, phir backend aur dashboards develop karne chahiye.
+
+Lekin usse pehle ek business decision final karna zaroori hai.
+SUNFLORA – Project Setup
+1. Products ka arrangement kaise hoga?
+Apne products khud sell karenge.
+Multiple local sellers register karenge.
+Dono – apne products + local sellers.
+2. Launch kahan se karna hai?
+Ek city se start (Patna pilot).
+Multiple cities se start.
+All India platform.
+3. Platform kis form mein banana hai?
+Website first.
+Website + Mobile App.
+Finalize SUNFLORA Project
+Meri recommendation: Hybrid business model + Patna se pilot launch + Website first.
+
+Is tarah hum SUNFLORA ko ek proper startup-level project bana sakte hain, jisme actual customers, sellers, orders, payments aur delivery system kaam karega — sirf frontend demo nahi.
+SUNFLORA project setup: Business model: hybrid. Launch: city. Platform: web. Ab iske according complete folder structure, architecture aur development start karo.
+Perfect! Ab hum SUNFLORA 🌻 ka actual development start kar rahe hain.
+
+Tumhare selected setup ke according main project ko ek proper production-oriented e-commerce + marketplace platform banaunga. Ismein customer website, admin dashboard, seller dashboard aur delivery management sab hoga.
+SUNFLORA – Development Blueprint
+SUNFLORA 🌻
+Project Setup
+Flowers, Gifts & Happiness.
+flowwow.com
+Business model
+
+Hybrid
+Launch strategy
+
+Single city
+Platform
+
+Web first
+Pilot city
+
+Patna, Bihar
+1. Final business model
+SUNFLORA mein products ke do sources honge:
+
+A. SUNFLORA Own Inventory
+- Tumhare khud ke products.
+- Tum pricing aur stock control karoge.
+- Tum orders prepare karoge.
+- Tumhari delivery team ya assigned delivery partner order deliver karega.
+B. Partner Sellers
+- Local florists aur gift shops register karenge.
+- Admin seller verification karega.
+- Seller apne products upload karega.
+- Seller stock, pricing aur orders manage karega.
+- Platform har eligible order par commission earn karega.
+Dono sources customer ko ek hi shopping website par dikhai denge.
+2. Complete system architecture
+#chatgpt-mermaid-_r_27i_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_27i_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_27i_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_27i_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-_r_27i_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_27i_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_27i_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_27i_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_27i_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_27i_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_27i_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_27i_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_27i_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_27i_ p{margin:0;}#chatgpt-mermaid-_r_27i_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_27i_ .label text,#chatgpt-mermaid-_r_27i_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ .node rect,#chatgpt-mermaid-_r_27i_ .node circle,#chatgpt-mermaid-_r_27i_ .node ellipse,#chatgpt-mermaid-_r_27i_ .node polygon,#chatgpt-mermaid-_r_27i_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-_r_27i_ .rough-node .label text,#chatgpt-mermaid-_r_27i_ .node .label text,#chatgpt-mermaid-_r_27i_ .image-shape .label,#chatgpt-mermaid-_r_27i_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_27i_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_27i_ .rough-node .label,#chatgpt-mermaid-_r_27i_ .node .label,#chatgpt-mermaid-_r_27i_ .image-shape .label,#chatgpt-mermaid-_r_27i_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_27i_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_27i_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_27i_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-_r_27i_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-_r_27i_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-_r_27i_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_27i_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-_r_27i_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_27i_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-_r_27i_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-_r_27i_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_27i_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_27i_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_27i_ .icon-shape,#chatgpt-mermaid-_r_27i_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_27i_ .icon-shape p,#chatgpt-mermaid-_r_27i_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-_r_27i_ .icon-shape .label rect,#chatgpt-mermaid-_r_27i_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_27i_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_27i_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_27i_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-_r_27i_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_27i_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_27i_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_27i_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_27i_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_27i_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_27i_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_27i_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_27i_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-_r_27i_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_27i_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_27i_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_27i_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_27i_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_27i_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_27i_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_27i_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_27i_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_27i_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_27i_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_27i_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-_r_27i_ .node rect,#chatgpt-mermaid-_r_27i_ .node circle,#chatgpt-mermaid-_r_27i_ .node ellipse,#chatgpt-mermaid-_r_27i_ .node polygon,#chatgpt-mermaid-_r_27i_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_27i_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_27i_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_27i_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_27i_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_27i_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}SUNFLORA WebsiteNext.js FrontendBackend API - ExpressMongoDB DatabaseClerk AuthenticationRazorpay PaymentsCloudinary ImagesGoogle MapsNotificationsCustomer PanelAdmin DashboardSeller DashboardDelivery DashboardOrder ManagementInventory ManagementDelivery Management
+Architecture decision: Hum modular monolith backend use karenge. Isse initially development easy rahega, lekin future mein modules ko independently scale karna possible hoga.
+Technology stack – final
+Layer	Technology
+Frontend	Next.js + TypeScript
+Styling	Tailwind CSS
+Animations	Framer Motion
+Backend	Node.js + Express.js
+Database	MongoDB + Mongoose
+Authentication	Clerk
+Payment	Razorpay
+Image storage	Cloudinary
+Maps	Google Maps
+Validation	Zod
+API documentation	Swagger
+Deployment	Vercel + Render
+3. Complete folder structure
+Hum project ko monorepo structure mein rakhenge. Iska benefit hai ki frontend aur backend separate rahenge, lekin ek hi repository mein manage honge.
+
+sunflora/
+│
+├── apps/
+│   │
+│   ├── web/                         # Next.js Website
+│   │   ├── public/
+│   │   │   ├── images/
+│   │   │   ├── icons/
+│   │   │   └── logo/
+│   │   │
+│   │   └── src/
+│   │       ├── app/
+│   │       │   ├── (store)/
+│   │       │   │   ├── page.tsx
+│   │       │   │   ├── flowers/
+│   │       │   │   ├── gifts/
+│   │       │   │   ├── combos/
+│   │       │   │   ├── occasions/
+│   │       │   │   ├── product/[slug]/
+│   │       │   │   ├── search/
+│   │       │   │   ├── bouquet-builder/
+│   │       │   │   ├── cart/
+│   │       │   │   └── checkout/
+│   │       │   │
+│   │       │   ├── account/
+│   │       │   │   ├── profile/
+│   │       │   │   ├── orders/
+│   │       │   │   ├── wishlist/
+│   │       │   │   └── addresses/
+│   │       │   │
+│   │       │   ├── track-order/[id]/
+│   │       │   ├── seller/
+│   │       │   ├── admin/
+│   │       │   ├── delivery/
+│   │       │   ├── sign-in/
+│   │       │   └── sign-up/
+│   │       │
+│   │       ├── components/
+│   │       │   ├── layout/
+│   │       │   ├── navbar/
+│   │       │   ├── home/
+│   │       │   ├── products/
+│   │       │   ├── cart/
+│   │       │   ├── checkout/
+│   │       │   ├── dashboard/
+│   │       │   └── ui/
+│   │       │
+│   │       ├── hooks/
+│   │       ├── lib/
+│   │       ├── services/
+│   │       ├── store/
+│   │       ├── types/
+│   │       └── styles/
+│   │
+│   └── api/                         # Express Backend
+│       └── src/
+│           ├── config/
+│           ├── middleware/
+│           ├── modules/
+│           │   ├── auth/
+│           │   ├── users/
+│           │   ├── sellers/
+│           │   ├── products/
+│           │   ├── categories/
+│           │   ├── inventory/
+│           │   ├── cart/
+│           │   ├── orders/
+│           │   ├── payments/
+│           │   ├── deliveries/
+│           │   ├── reviews/
+│           │   ├── coupons/
+│           │   ├── notifications/
+│           │   └── analytics/
+│           │
+│           ├── utils/
+│           ├── app.ts
+│           └── server.ts
+│
+├── packages/
+│   └── shared/
+│       └── src/
+│           ├── types/
+│           ├── constants/
+│           └── validators/
+│
+├── docs/
+│   ├── architecture.md
+│   ├── api-documentation.md
+│   └── database-schema.md
+│
+├── package.json
+├── package-lock.json
+├── .gitignore
+└── README.md
+
+Har backend module ke andar hum ye standard files rakhenge:
+products/
+├── product.model.ts
+├── product.controller.ts
+├── product.service.ts
+├── product.routes.ts
+├── product.validation.ts
+└── product.types.ts
+Isse project ka code organised rahega aur future mein features add karna easy hoga.
+4. User roles and permissions
+SUNFLORA mein four primary roles rahenge.
+Role	Access
+Admin	Complete platform control
+Customer	Shopping and orders
+Seller	Own shop and products
+Delivery Partner	Assigned deliveries
+Important: Seller sirf apne products aur orders access kar sakega. Delivery partner sirf assigned deliveries access karega. Role permissions backend par verify hongi, sirf frontend par nahi.
+5. Database design
+Initial database collections:
+Core collections
+users
+sellers
+products
+categories
+inventory
+carts
+orders
+payments
+deliveries
+addresses
+wishlists
+reviews
+coupons
+notifications
+Important product structure
+Har product mein ye fields hongi:
+{
+  name: "Sunflower Bouquet",
+  slug: "sunflower-bouquet",
+  description: "Fresh sunflower bouquet",
+  category: "flowers",
+  price: 799,
+  images: [],
+  stock: 20,
+  sourceType: "seller",
+  sellerId: "seller_id",
+  city: "Patna",
+  isActive: true
+}
+sourceType do values support karega:
+- own – SUNFLORA inventory.
+- seller – Partner florist ya gift shop.
+Production mein price, stock aur seller identity server-side verify honge. Orders mein product price aur details ka snapshot save hoga, taaki baad mein product price change hone par purane orders affect na hon.
+6. Order and payment architecture
+Order processing ko safe aur reliable rakhenge.
+#chatgpt-mermaid-_r_28f_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_28f_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_28f_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_28f_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-_r_28f_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_28f_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_28f_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_28f_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_28f_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_28f_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_28f_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_28f_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_28f_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-_r_28f_ p{margin:0;}#chatgpt-mermaid-_r_28f_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_28f_ .label text,#chatgpt-mermaid-_r_28f_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ .node rect,#chatgpt-mermaid-_r_28f_ .node circle,#chatgpt-mermaid-_r_28f_ .node ellipse,#chatgpt-mermaid-_r_28f_ .node polygon,#chatgpt-mermaid-_r_28f_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-_r_28f_ .rough-node .label text,#chatgpt-mermaid-_r_28f_ .node .label text,#chatgpt-mermaid-_r_28f_ .image-shape .label,#chatgpt-mermaid-_r_28f_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_28f_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_28f_ .rough-node .label,#chatgpt-mermaid-_r_28f_ .node .label,#chatgpt-mermaid-_r_28f_ .image-shape .label,#chatgpt-mermaid-_r_28f_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_28f_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_28f_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_28f_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-_r_28f_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-_r_28f_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-_r_28f_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_28f_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-_r_28f_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_28f_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-_r_28f_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-_r_28f_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_28f_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-_r_28f_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_28f_ .icon-shape,#chatgpt-mermaid-_r_28f_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-_r_28f_ .icon-shape p,#chatgpt-mermaid-_r_28f_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-_r_28f_ .icon-shape .label rect,#chatgpt-mermaid-_r_28f_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-_r_28f_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_28f_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_28f_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-_r_28f_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_28f_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_28f_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_28f_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_28f_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_28f_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_28f_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_28f_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_28f_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-_r_28f_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_28f_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_28f_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_28f_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_28f_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_28f_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_28f_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_28f_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_28f_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-_r_28f_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_28f_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_28f_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-_r_28f_ .node rect,#chatgpt-mermaid-_r_28f_ .node circle,#chatgpt-mermaid-_r_28f_ .node ellipse,#chatgpt-mermaid-_r_28f_ .node polygon,#chatgpt-mermaid-_r_28f_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_28f_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_28f_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-_r_28f_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_28f_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-_r_28f_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}Customer CartCheckoutCheck Stock and Delivery AreaCalculate Final PriceCreate Pending OrderRazorpay PaymentPayment Verified?Payment Failed / RetryConfirm Order and ReserveStockSeller or Own InventoryFulfilmentDelivery AssignmentOrder DeliveredNoYes
+Payment success browser response se directly trust nahi karenge. Backend Razorpay signature/webhook verify karega. Duplicate webhook aur repeated payment requests ke liye idempotency controls bhi rahenge.
+Patna pilot launch
+Starting mein hum delivery zones define karenge. Har zone ke liye:
+- Delivery availability.
+- Delivery charges.
+- Estimated delivery time.
+- Same-day order cutoff.
+- Seller serviceability.
+- Product availability.
+Sirf Patna mein serviceable products aur addresses par checkout allow hoga. Baad mein naye cities add kar sakenge.
+7. Development phases
+Development tracker
+Plan defined
+Phase 1 – Project Foundation
+
+Starting now
+2
+Phase 2 – Brand UI and Homepage
+
+Navbar, hero, categories, product cards
+Pending
+3
+Phase 3 – Shopping Experience
+
+Products, search, filters, cart and wishlist
+Pending
+4
+Phase 4 – Authentication and Checkout
+
+Clerk, address and payments
+Pending
+5
+Phase 5 – Admin Dashboard
+
+Products, users, sellers and analytics
+Pending
+6
+Phase 6 – Seller and Delivery Dashboard
+
+Inventory, orders and delivery
+Pending
+7
+Phase 7 – Advanced Features
+
+Bouquet builder, notifications and tracking
+Pending
+8
+Phase 8 – Testing and Deployment
+
+Security, QA and launch
+Pending
+8. Ab development start karte hain – Step 1
+Tum Windows use kar rahe ho, isliye PowerShell commands de raha hoon.
+
+Required software: Node.js LTS, Git, VS Code aur MongoDB Atlas account.
+Step 1 – Create project
+VS Code terminal mein:
+mkdir sunflora
+cd sunflora
+
+mkdir apps
+mkdir packages
+mkdir docs
+
+npm init -y
+Step 2 – Create Next.js frontend
+npx create-next-app@latest apps/web --typescript --tailwind --eslint --app --src-dir --import-alias "@/" --use-npm
+Step 3 – Create Express backend
+mkdir apps/api
+cd apps/api
+
+npm init -y
+
+npm install express mongoose cors helmet dotenv zod @clerk/express razorpay
+
+npm install -D typescript tsx @types/node @types/express @types/cors
+
+npx tsc --init
+Step 4 – Install frontend dependencies
+cd ../web
+
+npm install framer-motion lucide-react axios zustand zod
+Step 5 – Initial environment variables
+Frontend: apps/web/.env.local
+NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+Backend: apps/api/.env
+PORT=5000
+NODE_ENV=development
+
+MONGODB_URI=
+
+CLERK_SECRET_KEY=
+
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+
+FRONTEND_URL=http://localhost:3000
+Security
+ Secret keys ko kabhi GitHub par upload nahi karna. .env files .gitignore mein honi chahiye.
+9. First development milestone
+Hum sabse pehle ye 5 cheezein complete karenge:
+1. SUNFLORA logo integration.
+2. Professional navbar with location selector.
+3. Premium homepage hero section.
+4. Shop by Categories.
+5. Product cards and bestseller section.
+Uske baad backend integration start karenge.
+10. Final design direction
+18
+Website ka design tumhare selected SUNFLORA logo se match karega:
+- Forest green navigation.
+- Warm ivory backgrounds.
+- Sunflower yellow highlights.
+- Realistic flower and gift product images.
+- Premium typography.
+- Smooth, subtle animations.
+- Desktop, tablet and mobile responsive layout.
+Ab tumhara first task
+Pehle Step 1 se Step 4 tak commands run karo.
+
+Mujhe ek cheez batao: Kya tumne SUNFLORA ka GitHub repository create kar liya hai, ya abhi create karna hai?
+
+Uske baad main tumhe actual homepage ka complete production-style code dunga — component by component, file by file. 🌻
