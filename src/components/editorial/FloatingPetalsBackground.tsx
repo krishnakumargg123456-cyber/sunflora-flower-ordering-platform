@@ -1,78 +1,124 @@
 import { useEffect, useRef } from 'react';
 
-type PetalKind =
+type BotanicalPetalKind =
   | 'crimson-rose'
-  | 'blush-rose'
-  | 'white-rose'
-  | 'dusty-rose'
-  | 'pearl-petal'
-  | 'berry-rose';
+  | 'blush-peony'
+  | 'sunflower-ray'
+  | 'daisy-ivory'
+  | 'lavender-floret'
+  | 'sky-hydrangea'
+  | 'coral-tulip'
+  | 'jasmine-pearl';
+
+type DriftDirection =
+  | 'down-right'
+  | 'down-left'
+  | 'left-to-right'
+  | 'right-to-left'
+  | 'up-swirl'
+  | 'gentle-fall';
 
 interface PetalPalette {
-  kind: PetalKind;
+  kind: BotanicalPetalKind;
   inner: string;
   mid: string;
   outer: string;
   rim: string;
   vein: string;
   shadow: string;
+  baseSize: number;
 }
 
-const PETAL_PALETTES: PetalPalette[] = [
+const BOTANICAL_PALETTES: PetalPalette[] = [
   {
     kind: 'crimson-rose',
-    inner: '#d45275',
+    inner: '#dc5679',
     mid: '#a6264b',
-    outer: '#6f132e',
-    rim: 'rgba(255, 224, 232, 0.42)',
-    vein: 'rgba(255, 210, 222, 0.28)',
+    outer: '#6b122c',
+    rim: 'rgba(255, 224, 232, 0.45)',
+    vein: 'rgba(255, 214, 226, 0.30)',
     shadow: 'rgba(78, 15, 36, 0.14)',
+    baseSize: 28,
   },
   {
-    kind: 'blush-rose',
-    inner: '#ffe4eb',
-    mid: '#f2adc0',
-    outer: '#d57491',
-    rim: 'rgba(255, 255, 255, 0.56)',
-    vein: 'rgba(255, 244, 247, 0.36)',
+    kind: 'blush-peony',
+    inner: '#ffeaf0',
+    mid: '#f4aec3',
+    outer: '#d97695',
+    rim: 'rgba(255, 255, 255, 0.62)',
+    vein: 'rgba(255, 245, 248, 0.36)',
     shadow: 'rgba(140, 29, 64, 0.11)',
+    baseSize: 32,
   },
   {
-    kind: 'white-rose',
+    kind: 'sunflower-ray',
+    inner: '#ffec8b',
+    mid: '#f5b92a',
+    outer: '#cf820a',
+    rim: 'rgba(255, 250, 210, 0.56)',
+    vein: 'rgba(255, 244, 180, 0.38)',
+    shadow: 'rgba(146, 86, 8, 0.12)',
+    baseSize: 29,
+  },
+  {
+    kind: 'daisy-ivory',
     inner: '#ffffff',
-    mid: '#fef0f4',
-    outer: '#ecc9d4',
-    rim: 'rgba(255, 255, 255, 0.72)',
-    vein: 'rgba(196, 128, 148, 0.24)',
-    shadow: 'rgba(140, 29, 64, 0.1)',
+    mid: '#fffaf0',
+    outer: '#f0dfcc',
+    rim: 'rgba(255, 255, 255, 0.78)',
+    vein: 'rgba(214, 188, 156, 0.28)',
+    shadow: 'rgba(92, 68, 42, 0.10)',
+    baseSize: 25,
   },
   {
-    kind: 'dusty-rose',
-    inner: '#f2c4d0',
-    mid: '#d4869b',
-    outer: '#a44d66',
-    rim: 'rgba(255, 240, 244, 0.45)',
-    vein: 'rgba(255, 234, 240, 0.3)',
-    shadow: 'rgba(78, 15, 36, 0.12)',
+    kind: 'lavender-floret',
+    inner: '#efe6ff',
+    mid: '#a88bd8',
+    outer: '#6f4ea8',
+    rim: 'rgba(255, 255, 255, 0.54)',
+    vein: 'rgba(235, 224, 255, 0.32)',
+    shadow: 'rgba(72, 46, 118, 0.13)',
+    baseSize: 22,
   },
   {
-    kind: 'pearl-petal',
-    inner: '#ffffff',
-    mid: '#fae6ec',
-    outer: '#e3b5c4',
+    kind: 'sky-hydrangea',
+    inner: '#f2f7ff',
+    mid: '#a9c8f0',
+    outer: '#6f96cf',
     rim: 'rgba(255, 255, 255, 0.65)',
-    vein: 'rgba(180, 102, 126, 0.22)',
-    shadow: 'rgba(140, 29, 64, 0.09)',
+    vein: 'rgba(220, 236, 255, 0.34)',
+    shadow: 'rgba(46, 78, 128, 0.11)',
+    baseSize: 24,
   },
   {
-    kind: 'berry-rose',
-    inner: '#e06788',
-    mid: '#b42e57',
-    outer: '#7d1938',
-    rim: 'rgba(255, 228, 236, 0.38)',
-    vein: 'rgba(255, 218, 228, 0.28)',
-    shadow: 'rgba(78, 15, 36, 0.14)',
+    kind: 'coral-tulip',
+    inner: '#ffd9c9',
+    mid: '#f08a7a',
+    outer: '#c94c53',
+    rim: 'rgba(255, 238, 228, 0.55)',
+    vein: 'rgba(255, 226, 214, 0.30)',
+    shadow: 'rgba(130, 38, 46, 0.12)',
+    baseSize: 30,
   },
+  {
+    kind: 'jasmine-pearl',
+    inner: '#ffffff',
+    mid: '#fef2f6',
+    outer: '#e6c6d2',
+    rim: 'rgba(255, 255, 255, 0.80)',
+    vein: 'rgba(196, 134, 156, 0.24)',
+    shadow: 'rgba(110, 38, 60, 0.09)',
+    baseSize: 22,
+  },
+];
+
+const DIRECTIONS: DriftDirection[] = [
+  'down-right',
+  'down-left',
+  'left-to-right',
+  'right-to-left',
+  'up-swirl',
+  'gentle-fall',
 ];
 
 interface PetalParticle {
@@ -81,6 +127,7 @@ interface PetalParticle {
   size: number;
   layer: 'far' | 'mid' | 'bokeh';
   depth: number;
+  direction: DriftDirection;
   vx: number;
   vy: number;
   swayAmp: number;
@@ -95,86 +142,205 @@ interface PetalParticle {
   curl: number;
 }
 
+function velocityForDirection(direction: DriftDirection, depth: number): { vx: number; vy: number } {
+  switch (direction) {
+    case 'left-to-right':
+      return {
+        vx: (26 + Math.random() * 24) * depth,
+        vy: (Math.random() - 0.42) * 16 * depth,
+      };
+    case 'right-to-left':
+      return {
+        vx: -(26 + Math.random() * 24) * depth,
+        vy: (Math.random() - 0.42) * 16 * depth,
+      };
+    case 'down-right':
+      return {
+        vx: (16 + Math.random() * 18) * depth,
+        vy: (14 + Math.random() * 18) * depth,
+      };
+    case 'down-left':
+      return {
+        vx: -(16 + Math.random() * 18) * depth,
+        vy: (14 + Math.random() * 18) * depth,
+      };
+    case 'up-swirl':
+      return {
+        vx: (Math.random() - 0.5) * 28 * depth,
+        vy: -(10 + Math.random() * 14) * depth,
+      };
+    case 'gentle-fall':
+    default:
+      return {
+        vx: (Math.random() - 0.5) * 16 * depth,
+        vy: (14 + Math.random() * 16) * depth,
+      };
+  }
+}
+
+function spawnPositionForDirection(
+  direction: DriftDirection,
+  width: number,
+  height: number,
+  scatterAll: boolean
+): { x: number; y: number } {
+  if (scatterAll) {
+    return { x: Math.random() * width, y: Math.random() * height };
+  }
+  const pad = 65;
+  switch (direction) {
+    case 'left-to-right':
+      return { x: -pad - Math.random() * 60, y: Math.random() * height };
+    case 'right-to-left':
+      return { x: width + pad + Math.random() * 60, y: Math.random() * height };
+    case 'up-swirl':
+      return { x: Math.random() * width, y: height + pad + Math.random() * 50 };
+    case 'down-right':
+      return Math.random() < 0.5
+        ? { x: -pad, y: Math.random() * height * 0.7 }
+        : { x: Math.random() * width * 0.75, y: -pad };
+    case 'down-left':
+      return Math.random() < 0.5
+        ? { x: width + pad, y: Math.random() * height * 0.7 }
+        : { x: width * 0.25 + Math.random() * width * 0.75, y: -pad };
+    case 'gentle-fall':
+    default:
+      return { x: Math.random() * width, y: -pad - Math.random() * 60 };
+  }
+}
+
 function createPetal(
   width: number,
   height: number,
   layer: 'far' | 'mid' | 'bokeh',
-  scatterY = true
+  scatterAll = true
 ): PetalParticle {
-  const palette = PETAL_PALETTES[Math.floor(Math.random() * PETAL_PALETTES.length)];
+  const palette = BOTANICAL_PALETTES[Math.floor(Math.random() * BOTANICAL_PALETTES.length)];
+  const direction = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
   const depth =
     layer === 'far'
-      ? 0.32 + Math.random() * 0.24
+      ? 0.36 + Math.random() * 0.24
       : layer === 'mid'
-        ? 0.62 + Math.random() * 0.35
-        : 1.05 + Math.random() * 0.38;
+        ? 0.68 + Math.random() * 0.34
+        : 1.05 + Math.random() * 0.35;
 
-  const baseSize =
-    palette.kind === 'crimson-rose' || palette.kind === 'berry-rose'
-      ? 24 + Math.random() * 18
-      : palette.kind === 'white-rose' || palette.kind === 'pearl-petal'
-        ? 22 + Math.random() * 16
-        : 20 + Math.random() * 18;
-
+  const sizeVariance = palette.baseSize * (0.78 + Math.random() * 0.52);
   const size =
     layer === 'far'
-      ? baseSize * 0.68
+      ? sizeVariance * 0.64
       : layer === 'mid'
-        ? baseSize * (0.9 + Math.random() * 0.32)
-        : baseSize * (1.8 + Math.random() * 0.7);
+        ? sizeVariance * 0.96
+        : sizeVariance * 1.65;
+
+  const { x, y } = spawnPositionForDirection(direction, width, height, scatterAll);
+  const { vx, vy } = velocityForDirection(direction, depth);
 
   return {
-    x: Math.random() * width,
-    y: scatterY ? Math.random() * height : -60 - Math.random() * 100,
+    x,
+    y,
     size,
     layer,
     depth,
-    vx: (Math.random() - 0.35) * 14 * depth,
-    vy: (11 + Math.random() * 18) * (layer === 'bokeh' ? 0.65 : depth),
-    swayAmp: (18 + Math.random() * 28) * depth,
-    swayFreq: 0.4 + Math.random() * 0.65,
+    direction,
+    vx,
+    vy,
+    swayAmp: (14 + Math.random() * 24) * depth,
+    swayFreq: 0.45 + Math.random() * 0.75,
     swayPhase: Math.random() * Math.PI * 2,
     rot: Math.random() * Math.PI * 2,
-    rotSpeed: (Math.random() - 0.5) * (layer === 'bokeh' ? 0.34 : 0.75),
+    rotSpeed: (Math.random() - 0.5) * (layer === 'bokeh' ? 0.36 : 0.92),
     tilt: Math.random() * Math.PI * 2,
-    tiltSpeed: 0.42 + Math.random() * 0.85,
+    tiltSpeed: 0.45 + Math.random() * 0.95,
     opacity:
       layer === 'far'
-        ? 0.28 + Math.random() * 0.16
+        ? 0.24 + Math.random() * 0.14
         : layer === 'mid'
-          ? 0.48 + Math.random() * 0.28
-          : 0.16 + Math.random() * 0.1,
+          ? 0.42 + Math.random() * 0.26
+          : 0.12 + Math.random() * 0.08,
     palette,
-    curl: (Math.random() - 0.5) * 0.3,
+    curl: (Math.random() - 0.5) * 0.28,
   };
 }
 
-function tracePetalOutline(
+function traceBotanicalPetal(
   ctx: CanvasRenderingContext2D,
-  kind: PetalKind,
+  kind: BotanicalPetalKind,
   s: number,
   curl: number
 ) {
   const c = curl * s;
   ctx.beginPath();
-  if (kind === 'crimson-rose' || kind === 'blush-rose' || kind === 'berry-rose') {
-    ctx.moveTo(0, s * 0.49);
-    ctx.bezierCurveTo(-s * 0.6 + c, s * 0.28, -s * 0.56, -s * 0.34, -s * 0.09, -s * 0.47);
-    ctx.quadraticCurveTo(0, -s * 0.36, s * 0.09, -s * 0.47);
-    ctx.bezierCurveTo(s * 0.56, -s * 0.34, s * 0.6 + c, s * 0.28, 0, s * 0.49);
-  } else {
-    ctx.moveTo(0, s * 0.52);
-    ctx.bezierCurveTo(-s * 0.52 + c, s * 0.24, -s * 0.46, -s * 0.34, -s * 0.06, -s * 0.48);
-    ctx.quadraticCurveTo(0, -s * 0.4, s * 0.06, -s * 0.48);
-    ctx.bezierCurveTo(s * 0.46, -s * 0.34, s * 0.52 + c, s * 0.24, 0, s * 0.52);
+
+  switch (kind) {
+    case 'crimson-rose':
+      // Classic notched velvety rose petal
+      ctx.moveTo(0, s * 0.48);
+      ctx.bezierCurveTo(-s * 0.62 + c, s * 0.28, -s * 0.58, -s * 0.34, -s * 0.1, -s * 0.46);
+      ctx.quadraticCurveTo(0, -s * 0.34, s * 0.1, -s * 0.46);
+      ctx.bezierCurveTo(s * 0.58, -s * 0.34, s * 0.62 + c, s * 0.28, 0, s * 0.48);
+      break;
+
+    case 'blush-peony':
+      // Wide ruffled peony cup petal
+      ctx.moveTo(0, s * 0.44);
+      ctx.bezierCurveTo(-s * 0.72 + c, s * 0.18, -s * 0.68, -s * 0.38, -s * 0.22, -s * 0.48);
+      ctx.quadraticCurveTo(-s * 0.06, -s * 0.36, 0, -s * 0.5);
+      ctx.quadraticCurveTo(s * 0.08, -s * 0.38, s * 0.24, -s * 0.47);
+      ctx.bezierCurveTo(s * 0.68, -s * 0.36, s * 0.72 + c, s * 0.18, 0, s * 0.44);
+      break;
+
+    case 'sunflower-ray':
+      // Long slender sunlit golden petal
+      ctx.moveTo(0, s * 0.58);
+      ctx.bezierCurveTo(-s * 0.28 + c, s * 0.24, -s * 0.26, -s * 0.28, 0, -s * 0.58);
+      ctx.bezierCurveTo(s * 0.26, -s * 0.28, s * 0.28 + c, s * 0.24, 0, s * 0.58);
+      break;
+
+    case 'daisy-ivory':
+      // Crisp oval chamomile/daisy petal
+      ctx.moveTo(0, s * 0.54);
+      ctx.bezierCurveTo(-s * 0.24 + c, s * 0.3, -s * 0.22, -s * 0.36, 0, -s * 0.54);
+      ctx.bezierCurveTo(s * 0.22, -s * 0.36, s * 0.24 + c, s * 0.3, 0, s * 0.54);
+      break;
+
+    case 'lavender-floret':
+      // Petite cupped violet lavender bud/petal
+      ctx.moveTo(0, s * 0.46);
+      ctx.bezierCurveTo(-s * 0.38 + c, s * 0.18, -s * 0.42, -s * 0.28, 0, -s * 0.46);
+      ctx.bezierCurveTo(s * 0.42, -s * 0.28, s * 0.38 + c, s * 0.18, 0, s * 0.46);
+      break;
+
+    case 'sky-hydrangea':
+      // Rounded wide soft hydrangea petal
+      ctx.moveTo(0, s * 0.4);
+      ctx.bezierCurveTo(-s * 0.54 + c, s * 0.24, -s * 0.52, -s * 0.4, 0, -s * 0.42);
+      ctx.bezierCurveTo(s * 0.52, -s * 0.4, s * 0.54 + c, s * 0.24, 0, s * 0.4);
+      break;
+
+    case 'coral-tulip':
+      // Sculpted sweeping arched tulip petal
+      ctx.moveTo(0, s * 0.54);
+      ctx.bezierCurveTo(-s * 0.48 + c, s * 0.32, -s * 0.38, -s * 0.32, -s * 0.04, -s * 0.52);
+      ctx.quadraticCurveTo(0, -s * 0.56, s * 0.04, -s * 0.52);
+      ctx.bezierCurveTo(s * 0.38, -s * 0.32, s * 0.48 + c, s * 0.32, 0, s * 0.54);
+      break;
+
+    case 'jasmine-pearl':
+    default:
+      // Graceful pointed teardrop jasmine/lily petal
+      ctx.moveTo(0, s * 0.5);
+      ctx.bezierCurveTo(-s * 0.4 + c, s * 0.2, -s * 0.32, -s * 0.22, 0, -s * 0.56);
+      ctx.bezierCurveTo(s * 0.32, -s * 0.22, s * 0.4 + c, s * 0.2, 0, s * 0.5);
+      break;
   }
+
   ctx.closePath();
 }
 
 function drawPetal(ctx: CanvasRenderingContext2D, p: PetalParticle) {
   const s = p.size;
-  const flutterX = 0.36 + 0.64 * Math.abs(Math.cos(p.tilt));
-  const flutterY = 0.85 + 0.15 * Math.sin(p.tilt * 1.25);
+  const flutterX = 0.38 + 0.62 * Math.abs(Math.cos(p.tilt));
+  const flutterY = 0.84 + 0.16 * Math.sin(p.tilt * 1.28);
 
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -182,49 +348,43 @@ function drawPetal(ctx: CanvasRenderingContext2D, p: PetalParticle) {
   ctx.scale(flutterX, flutterY);
   ctx.globalAlpha = p.opacity;
 
-  // Soft depth shadow for mid-layer crisp rose petals
   if (p.layer === 'mid') {
     ctx.save();
-    ctx.translate(3 * p.depth, 5 * p.depth);
+    ctx.translate(2.5 * p.depth, 4 * p.depth);
     ctx.fillStyle = p.palette.shadow;
-    tracePetalOutline(ctx, p.palette.kind, s, p.curl);
+    traceBotanicalPetal(ctx, p.palette.kind, s, p.curl);
     ctx.fill();
     ctx.restore();
   }
 
-  // Multi-stop velvety rose gradient fill
-  const grad = ctx.createRadialGradient(-s * 0.08, -s * 0.18, s * 0.05, 0, s * 0.12, s * 0.84);
+  const grad = ctx.createRadialGradient(-s * 0.08, -s * 0.18, s * 0.04, 0, s * 0.1, s * 0.82);
   grad.addColorStop(0, p.palette.inner);
   grad.addColorStop(0.55, p.palette.mid);
   grad.addColorStop(1, p.palette.outer);
   ctx.fillStyle = grad;
-  tracePetalOutline(ctx, p.palette.kind, s, p.curl);
+  traceBotanicalPetal(ctx, p.palette.kind, s, p.curl);
   ctx.fill();
 
   if (p.layer !== 'bokeh') {
     ctx.strokeStyle = p.palette.rim;
-    ctx.lineWidth = Math.max(0.6, s * 0.024);
+    ctx.lineWidth = Math.max(0.55, s * 0.024);
     ctx.stroke();
 
     ctx.strokeStyle = p.palette.vein;
-    ctx.lineWidth = Math.max(0.5, s * 0.02);
+    ctx.lineWidth = Math.max(0.45, s * 0.018);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(0, s * 0.43);
-    ctx.quadraticCurveTo(s * 0.04, 0, 0, -s * 0.36);
+    ctx.moveTo(0, s * 0.42);
+    ctx.quadraticCurveTo(s * 0.04, 0, 0, -s * 0.38);
     ctx.stroke();
 
-    if (p.layer === 'mid') {
-      ctx.lineWidth = Math.max(0.4, s * 0.014);
+    if (p.layer === 'mid' && p.palette.kind !== 'sunflower-ray' && p.palette.kind !== 'daisy-ivory') {
+      ctx.lineWidth = Math.max(0.35, s * 0.013);
       ctx.beginPath();
-      ctx.moveTo(0, s * 0.18);
-      ctx.quadraticCurveTo(-s * 0.16, s * 0.02, -s * 0.24, -s * 0.15);
-      ctx.moveTo(0, s * 0.15);
+      ctx.moveTo(0, s * 0.16);
+      ctx.quadraticCurveTo(-s * 0.16, 0, -s * 0.24, -s * 0.16);
+      ctx.moveTo(0, s * 0.14);
       ctx.quadraticCurveTo(s * 0.16, -s * 0.01, s * 0.24, -s * 0.16);
-      ctx.moveTo(0, -s * 0.05);
-      ctx.quadraticCurveTo(-s * 0.12, -s * 0.16, -s * 0.17, -s * 0.28);
-      ctx.moveTo(0, -s * 0.06);
-      ctx.quadraticCurveTo(s * 0.12, -s * 0.17, s * 0.17, -s * 0.28);
       ctx.stroke();
     }
   }
@@ -232,7 +392,19 @@ function drawPetal(ctx: CanvasRenderingContext2D, p: PetalParticle) {
   ctx.restore();
 }
 
-export function FloatingPetalsBackground() {
+interface FloatingPetalsBackgroundProps {
+  /** 'fixed' blankets the whole viewport across every section; 'modal' fills an overlay; 'sticky' stays inside a wrapper */
+  mode?: 'fixed' | 'modal' | 'sticky';
+  /** Relative density multiplier (default 1) */
+  intensity?: number;
+  className?: string;
+}
+
+export function FloatingPetalsBackground({
+  mode = 'sticky',
+  intensity = 1,
+  className = '',
+}: FloatingPetalsBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -257,9 +429,9 @@ export function FloatingPetalsBackground() {
     let pointerY = -999;
 
     const populate = () => {
-      const farCount = width < 640 ? 14 : 24;
-      const midCount = width < 640 ? 18 : width < 1024 ? 26 : 34;
-      const bokehCount = width < 640 ? 4 : 8;
+      const farCount = Math.round((width < 640 ? 12 : 22) * intensity);
+      const midCount = Math.round((width < 640 ? 16 : width < 1024 ? 26 : 36) * intensity);
+      const bokehCount = Math.round((width < 640 ? 4 : 8) * intensity);
       petals = [
         ...Array.from({ length: farCount }, () => createPetal(width, height, 'far', true)),
         ...Array.from({ length: midCount }, () => createPetal(width, height, 'mid', true)),
@@ -286,7 +458,7 @@ export function FloatingPetalsBackground() {
       const nextY = window.scrollY;
       const dy = nextY - lastScrollY;
       lastScrollY = nextY;
-      scrollBoost = Math.max(-220, Math.min(220, scrollBoost + dy * 0.5));
+      scrollBoost = Math.max(-220, Math.min(220, scrollBoost + dy * 0.45));
     };
     const onPointerMove = (e: PointerEvent) => {
       pointerX = e.clientX;
@@ -318,12 +490,14 @@ export function FloatingPetalsBackground() {
       elapsed += dt;
       scrollBoost *= Math.pow(0.06, dt);
 
-      const breeze = Math.sin(elapsed * 0.32) * 14 + Math.cos(elapsed * 0.19) * 8;
+      const swirlX = Math.sin(elapsed * 0.28) * 14 + Math.cos(elapsed * 0.17) * 9;
+      const swirlY = Math.cos(elapsed * 0.23) * 6;
       ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < petals.length; i++) {
         const p = petals[i];
-        const sway = Math.sin(elapsed * p.swayFreq + p.swayPhase) * p.swayAmp;
+        const swayX = Math.sin(elapsed * p.swayFreq + p.swayPhase) * p.swayAmp;
+        const swayY = Math.cos(elapsed * p.swayFreq * 0.8 + p.swayPhase) * (p.swayAmp * 0.45);
 
         let pushX = 0;
         let pushY = 0;
@@ -331,28 +505,25 @@ export function FloatingPetalsBackground() {
           const dx = p.x - pointerX;
           const dy = p.y - pointerY;
           const distSq = dx * dx + dy * dy;
-          const radius = 155;
+          const radius = 150;
           if (distSq > 4 && distSq < radius * radius) {
             const dist = Math.sqrt(distSq);
-            const force = (1 - dist / radius) * 72 * p.depth;
+            const force = (1 - dist / radius) * 76 * p.depth;
             pushX = (dx / dist) * force;
-            pushY = (dy / dist) * force * 0.7;
+            pushY = (dy / dist) * force * 0.75;
           }
         }
 
-        p.x += (p.vx + breeze * p.depth + sway + pushX) * dt;
-        p.y += (p.vy - scrollBoost * 0.24 * p.depth + pushY) * dt;
-        p.rot += (p.rotSpeed + pushX * 0.008) * dt;
+        p.x += (p.vx + swirlX * p.depth * 0.55 + swayX + pushX) * dt;
+        p.y += (p.vy + swirlY * p.depth * 0.55 + swayY - scrollBoost * 0.2 * p.depth + pushY) * dt;
+        p.rot += (p.rotSpeed + pushX * 0.009) * dt;
         p.tilt += p.tiltSpeed * dt;
 
-        if (p.y > height + 90) {
+        const outOfBounds =
+          p.x < -120 || p.x > width + 120 || p.y < -120 || p.y > height + 120;
+        if (outOfBounds) {
           petals[i] = createPetal(width, height, p.layer, false);
-        } else if (p.y < -140) {
-          p.y = height + 65;
-          p.x = Math.random() * width;
         }
-        if (p.x > width + 90) p.x = -65;
-        if (p.x < -90) p.x = width + 65;
 
         drawPetal(ctx, p);
       }
@@ -369,11 +540,33 @@ export function FloatingPetalsBackground() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerleave', onPointerLeave);
     };
-  }, []);
+  }, [intensity]);
+
+  if (mode === 'fixed') {
+    return (
+      <div
+        className={`pointer-events-none fixed inset-0 z-[12] overflow-hidden ${className}`}
+        aria-hidden="true"
+      >
+        <canvas ref={canvasRef} className="block h-full w-full" />
+      </div>
+    );
+  }
+
+  if (mode === 'modal') {
+    return (
+      <div
+        className={`pointer-events-none fixed inset-0 z-[2] overflow-hidden ${className}`}
+        aria-hidden="true"
+      >
+        <canvas ref={canvasRef} className="block h-full w-full" />
+      </div>
+    );
+  }
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-0 overflow-clip"
+      className={`pointer-events-none absolute inset-0 z-0 overflow-clip ${className}`}
       aria-hidden="true"
     >
       <div className="sticky top-0 h-[100svh] w-full">

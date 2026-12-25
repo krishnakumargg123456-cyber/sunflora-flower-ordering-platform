@@ -202,7 +202,7 @@ export function StorefrontSections({
               className="inline-flex h-11 items-center gap-2 bg-[#24452B] px-6 text-xs font-semibold tracking-[0.06em] text-[#FFF9EC] uppercase transition-colors hover:bg-[#1a3320]"
             >
               <Flower2 className="h-4 w-4 stroke-[1.7]" />
-              <span>Open Flower Menu ({products.length})</span>
+              <span>Open Flower Shop ({products.length})</span>
             </button>
 
             <button
@@ -286,7 +286,7 @@ export function StorefrontSections({
               onClick={onOpenMenu}
               className="inline-flex items-center gap-1.5 border-b border-[#24452B]/50 pb-0.5 text-xs font-semibold tracking-[0.06em] text-[#24452B] uppercase transition-colors hover:border-[#7568a2] hover:text-[#7568a2]"
             >
-              <span>Browse all {products.length} in Flower Menu</span>
+              <span>Browse all {products.length} in Flower Shop</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -727,7 +727,7 @@ export function StorefrontSections({
           <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-[#24452B]/14 pt-6 text-xs text-[#252A24]/70">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <button type="button" onClick={onOpenMenu} className="hover:text-[#24452B]">
-                Flower Menu
+                Flower Shop
               </button>
               <button type="button" onClick={onOpenBuilder} className="hover:text-[#24452B]">
                 Build a Bouquet

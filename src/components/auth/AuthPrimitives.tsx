@@ -41,10 +41,10 @@ export function AuthInput({
         {hint && <span className="text-[11px] text-[#6B4350]">{hint}</span>}
       </div>
       <div
-        className={`group flex h-12 items-center border bg-[#FFF5F7]/75 transition-all duration-200 focus-within:bg-white ${
+        className={`group flex h-12 items-center overflow-hidden rounded-xl border bg-[#FBF6F3]/80 transition-all duration-200 focus-within:bg-white ${
           error
             ? 'border-[#B42E57] ring-1 ring-[#B42E57]/25'
-            : 'border-[#8C1D40]/20 hover:border-[#8C1D40]/45 focus-within:border-[#8C1D40] focus-within:ring-2 focus-within:ring-[#8C1D40]/15'
+            : 'border-[#C89D7C]/38 hover:border-[#8C1D40]/45 focus-within:border-[#5E122C] focus-within:ring-2 focus-within:ring-[#8C1D40]/12'
         }`}
       >
         {prefixText && (
@@ -106,10 +106,10 @@ export function PasswordInput({
         {rightLabel}
       </div>
       <div
-        className={`flex h-12 items-center border bg-[#FFF5F7]/75 transition-all duration-200 focus-within:bg-white ${
+        className={`flex h-12 items-center overflow-hidden rounded-xl border bg-[#FBF6F3]/80 transition-all duration-200 focus-within:bg-white ${
           error
             ? 'border-[#B42E57] ring-1 ring-[#B42E57]/25'
-            : 'border-[#8C1D40]/20 hover:border-[#8C1D40]/45 focus-within:border-[#8C1D40] focus-within:ring-2 focus-within:ring-[#8C1D40]/15'
+            : 'border-[#C89D7C]/38 hover:border-[#8C1D40]/45 focus-within:border-[#5E122C] focus-within:ring-2 focus-within:ring-[#8C1D40]/12'
         }`}
       >
         <input
@@ -225,16 +225,16 @@ export function AuthButton({
 }: AuthButtonProps) {
   const styles =
     variant === 'primary'
-      ? 'bg-[#8C1D40] text-white hover:bg-[#4E0F24] shadow-[0_14px_30px_-16px_rgba(140,29,64,0.6)]'
+      ? 'bg-gradient-to-r from-[#2D0613] via-[#5E122C] to-[#8C1D40] text-white hover:brightness-110 shadow-[0_14px_30px_-14px_rgba(78,15,36,0.65)]'
       : variant === 'secondary'
         ? 'bg-[#FCE4EA] text-[#4E0F24] hover:bg-[#F7D1DC]'
-        : 'border border-[#8C1D40]/28 bg-white text-[#8C1D40] hover:border-[#8C1D40] hover:bg-[#FFF5F7]';
+        : 'border border-[#C89D7C]/50 bg-white text-[#450D20] hover:border-[#450D20] hover:bg-[#FBF6F3]';
 
   return (
     <motion.button
       whileTap={disabled || loading ? undefined : { scale: 0.99 }}
       disabled={disabled || loading}
-      className={`group inline-flex h-12 w-full items-center justify-center gap-2.5 whitespace-nowrap px-6 text-[12.5px] font-semibold tracking-[0.12em] uppercase transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${styles} ${className}`}
+      className={`group inline-flex h-12 w-full items-center justify-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[12px] font-semibold tracking-[0.14em] uppercase transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${styles} ${className}`}
       {...(props as object)}
     >
       {loading ? (
@@ -269,7 +269,7 @@ export function GoogleAuthButton({
       whileTap={loading ? undefined : { scale: 0.99 }}
       disabled={loading}
       onClick={onClick}
-      className="inline-flex h-12 w-full items-center justify-center gap-3 whitespace-nowrap border border-[#8C1D40]/22 bg-white px-5 text-[13.5px] font-medium text-[#2D141C] transition-all duration-200 hover:border-[#8C1D40]/55 hover:bg-[#FFF5F7] disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex h-12 w-full items-center justify-center gap-3 whitespace-nowrap rounded-full border border-[#C89D7C]/45 bg-white px-5 text-[13px] font-medium text-[#2D141C] shadow-xs transition-all duration-200 hover:border-[#450D20]/45 hover:bg-[#FBF6F3] disabled:cursor-not-allowed disabled:opacity-60"
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin text-[#8C1D40]" />

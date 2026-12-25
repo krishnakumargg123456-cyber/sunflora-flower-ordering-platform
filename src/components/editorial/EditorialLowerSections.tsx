@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
+import { sunfloraApi } from '../../lib/api';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -87,7 +88,7 @@ export function EditorialLowerSections({
   const [newsletterError, setNewsletterError] = useState('');
   const [newsletterJoined, setNewsletterJoined] = useState(false);
 
-  const handleCheckPin = (e: React.FormEvent) => {
+  const handleCheckPin = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = pinInput.trim().replace(/\D/g, '');
     if (cleaned.length !== 6) {
@@ -99,11 +100,24 @@ export function EditorialLowerSections({
       return;
     }
 
-    const match = lookupPinAcrossCities(cleaned, cities);
+    // Check live backend API first, fall back cleanly to local city registry
+    const apiRes = await sunfloraApi.checkPincode(cleaned);
+    const localMatch = lookupPinAcrossCities(cleaned, cities);
+    const match =
+      apiRes.ok && apiRes.data?.serviceable && apiRes.data.zone
+        ? {
+            city: cities.find((c) => c.id === apiRes.data?.city?.id) ?? localMatch?.city ?? activeCity,
+            zone: {
+              ...(localMatch?.zone ?? activeCity.deliveryZones[0]),
+              ...apiRes.data.zone,
+            },
+          }
+        : localMatch;
+
     if (!match) {
       setPinStatus({
         tone: 'miss',
-        message: `Preview delivery is not active for ${cleaned} yet.`,
+        message: `Delivery is not active for ${cleaned} yet.`,
         detail: `Currently available in ${activeCity.name} zones: ${activeCity.deliveryZones.map((z) => z.pincode).join(', ')}.`,
       });
       return;
@@ -117,7 +131,7 @@ export function EditorialLowerSections({
     if (match.zone.sameDay) {
       setPinStatus({
         tone: 'ok',
-        message: `Same-day preview available — ${match.zone.area}`,
+        message: `Same-day available — ${match.zone.area}`,
         detail: `ETA ${match.zone.eta} · Cutoff ${match.zone.cutoff} · Fee ₹${match.zone.deliveryFee} (free above ₹${match.zone.freeAbove}).`,
       });
     } else {
@@ -129,7 +143,7 @@ export function EditorialLowerSections({
     }
   };
 
-  const handleNewsletterSubmit = (e: React.FormEvent) => {
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNewsletterError('');
     const trimmed = email.trim();
@@ -139,6 +153,11 @@ export function EditorialLowerSections({
     }
     if (!consent) {
       setNewsletterError('Please tick the box to receive seasonal studio updates.');
+      return;
+    }
+    const res = await sunfloraApi.subscribeNewsletter(trimmed);
+    if (!res.ok && res.status === 400) {
+      setNewsletterError(res.error ?? 'Could not subscribe right now.');
       return;
     }
     setNewsletterJoined(true);

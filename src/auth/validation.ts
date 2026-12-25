@@ -94,8 +94,27 @@ export const reminderSchema = z.object({
 
 export const profileUpdateSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name must be at least 2 characters.').max(80),
-  mobile: indianMobileSchema,
+  mobile: z
+    .string()
+    .trim()
+    .transform((val) => val.replace(/[\s\-()]/g, '').replace(/^\+?91/, ''))
+    .refine((val) => val === '' || /^[6-9]\d{9}$/.test(val), {
+      message: 'Enter a valid 10-digit Indian mobile number (or leave blank).',
+    }),
   dateOfBirth: z.string().optional().default(''),
+  anniversaryDate: z.string().optional().default(''),
+  city: z.string().trim().max(60).optional().default('Mathura'),
+  pincode: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^\d{6}$/.test(v), {
+      message: 'Enter a valid 6-digit PIN code.',
+    })
+    .optional()
+    .default('281001'),
+  bio: z.string().trim().max(240).optional().default(''),
+  favoriteFlower: z.string().trim().max(60).optional().default('Garden Roses'),
+  defaultDeliveryNote: z.string().trim().max(180).optional().default(''),
 });
 
 export function evaluatePasswordStrength(password: string): PasswordStrengthInfo {

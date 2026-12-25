@@ -80,7 +80,7 @@ export function AdminPreviewPage({
             Manage Catalogue &amp; {activeCity.name} Zones
           </h1>
           <p className="mt-1 text-xs text-[#2D141C]/65">
-            Changes update the storefront and Flower Menu immediately inside this browser.
+            Changes update the storefront and Flower Shop immediately inside this browser.
             Production auth, sellers, and MongoDB/SQL persistence connect on backend launch.
           </p>
 

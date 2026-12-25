@@ -44,7 +44,7 @@ interface EditorialHeaderProps {
 }
 
 const FLOWER_MENU_LINKS: { label: string; note: string; section: MenuSectionId | 'all'; query?: string }[] = [
-  { label: 'All Fresh Flowers', note: 'Complete studio flower menu', section: 'all' },
+  { label: 'All Fresh Flowers', note: 'Complete studio flower shop', section: 'all' },
   { label: 'Signature Bouquets', note: 'Hand-tied seasonal wraps', section: 'signature-bouquets' },
   { label: 'Heirloom Roses & Tulips', note: 'Crimson, blush & arching stems', section: 'roses-romance' },
   { label: 'Sunflowers & Meadow', note: 'Golden stems & chamomile', section: 'sunflowers-brights' },
@@ -232,6 +232,18 @@ export function EditorialHeader({
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              onMouseEnter={() => setActiveMega(null)}
+              onClick={() => {
+                closeAll();
+                onOpenMenu({ section: 'all' });
+              }}
+              className="whitespace-nowrap shrink-0 py-1 text-[13px] font-semibold tracking-[0.04em] text-[#8C1D40] transition-colors hover:text-[#4E0F24]"
+            >
+              Flower Shop
+            </button>
 
             <button
               type="button"
@@ -480,7 +492,7 @@ export function EditorialHeader({
                       className="editorial-link whitespace-nowrap"
                     >
                       <Flower2 className="h-3.5 w-3.5" strokeWidth={1.7} />
-                      <span>Full Flower Menu</span>
+                      <span>Full Flower Shop</span>
                     </button>
                     <button
                       type="button"
@@ -632,7 +644,7 @@ export function EditorialHeader({
 
                 <div className="space-y-1">
                   {[
-                    { label: 'Flowers Menu', action: () => onOpenMenu({ section: 'all' }) },
+                    { label: 'Flower Shop', action: () => onOpenMenu({ section: 'all' }) },
                     { label: 'Gifts & Hampers', action: () => onOpenMenu({ section: 'gifts-hampers' }) },
                     { label: 'Flower + Gift Combos', action: () => onOpenMenu({ section: 'combos' }) },
                     { label: 'Signature Collections', action: () => onOpenMenu({ section: 'signature-bouquets' }) },

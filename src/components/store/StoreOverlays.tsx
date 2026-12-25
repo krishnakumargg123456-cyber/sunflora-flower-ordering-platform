@@ -515,7 +515,7 @@ export function StoreCartDrawer({
             <ShoppingBag className="h-9 w-9 stroke-[1.4] text-[#B42E57]" />
             <p className="font-editorial mt-3 text-xl text-[#4E0F24]">Your bag is empty</p>
             <p className="mt-1 text-xs text-[#6B4350]">
-              Add fresh flowers, gifts or combos from the Flower Menu.
+              Add fresh flowers, gifts or combos from the Flower Shop.
             </p>
           </div>
         ) : (

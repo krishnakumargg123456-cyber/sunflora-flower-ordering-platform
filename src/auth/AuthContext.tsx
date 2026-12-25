@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type {
   AuthActionResult,
   AuthUser,
-  CommunicationPrefs,
+  DiaryNote,
   GiftReminder,
+  ProfileUpdatePayload,
   RegisterPayload,
   SavedAddress,
 } from './types';
@@ -19,8 +20,19 @@ export interface AuthContextValue {
   setResetEmail: (email: string) => void;
   returnTo: string | null;
   setReturnTo: (target: string | null) => void;
+  pendingFeatureLabel: string | null;
+  setPendingFeatureLabel: (label: string | null) => void;
+  backendConnected: boolean;
+  setBackendConnected: (connected: boolean) => void;
   addresses: SavedAddress[];
+  setAddressesDirect: (next: SavedAddress[]) => void;
   reminders: GiftReminder[];
+  setRemindersDirect: (next: GiftReminder[]) => void;
+  diaryNotes: DiaryNote[];
+  setDiaryNotesDirect: (next: DiaryNote[]) => void;
+
+  // Token helper for backend REST API calls
+  getApiToken: () => Promise<string | null>;
 
   // Auth actions
   signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
@@ -30,13 +42,8 @@ export interface AuthContextValue {
   startGoogleAuth: (mode: 'login' | 'register') => Promise<AuthActionResult>;
   requestPasswordReset: (email: string) => Promise<AuthActionResult>;
   confirmPasswordReset: (code: string, newPassword: string) => Promise<AuthActionResult>;
-  updateProfile: (patch: {
-    fullName: string;
-    mobile: string;
-    dateOfBirth?: string;
-    photoUrl?: string;
-    prefs?: CommunicationPrefs;
-  }) => Promise<AuthActionResult>;
+  updateProfile: (patch: ProfileUpdatePayload) => Promise<AuthActionResult>;
+  updateProfilePhoto: (file: File) => Promise<AuthActionResult>;
   updatePassword: (currentPassword: string, newPassword: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
 
@@ -49,6 +56,9 @@ export interface AuthContextValue {
   addReminder: (rem: Omit<GiftReminder, 'id'>) => void;
   updateReminder: (id: string, rem: Omit<GiftReminder, 'id'>) => void;
   deleteReminder: (id: string) => void;
+
+  addDiaryNote: (note: Omit<DiaryNote, 'id' | 'createdAt'>) => void;
+  deleteDiaryNote: (id: string) => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -64,9 +74,11 @@ export function useAuthContext(): AuthContextValue {
 export function useUserScopedData(userId: string | null) {
   const addrKey = userId ? `sunflora_addresses_${userId}` : null;
   const remKey = userId ? `sunflora_reminders_${userId}` : null;
+  const diaryKey = userId ? `sunflora_diary_${userId}` : null;
 
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [reminders, setReminders] = useState<GiftReminder[]>([]);
+  const [diaryNotes, setDiaryNotes] = useState<DiaryNote[]>([]);
 
   useEffect(() => {
     if (!addrKey) {
@@ -95,6 +107,19 @@ export function useUserScopedData(userId: string | null) {
   }, [remKey]);
 
   useEffect(() => {
+    if (!diaryKey) {
+      setDiaryNotes([]);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(diaryKey);
+      setDiaryNotes(saved ? (JSON.parse(saved) as DiaryNote[]) : []);
+    } catch {
+      setDiaryNotes([]);
+    }
+  }, [diaryKey]);
+
+  useEffect(() => {
     if (!addrKey) return;
     try {
       localStorage.setItem(addrKey, JSON.stringify(addresses));
@@ -111,6 +136,15 @@ export function useUserScopedData(userId: string | null) {
       // ignore storage quota errors
     }
   }, [remKey, reminders]);
+
+  useEffect(() => {
+    if (!diaryKey) return;
+    try {
+      localStorage.setItem(diaryKey, JSON.stringify(diaryNotes));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [diaryKey, diaryNotes]);
 
   const addAddress = useCallback((addr: Omit<SavedAddress, 'id'>) => {
     setAddresses((prev) => {
@@ -160,10 +194,29 @@ export function useUserScopedData(userId: string | null) {
     setReminders((prev) => prev.filter((r) => r.id !== id));
   }, []);
 
+  const addDiaryNote = useCallback((note: Omit<DiaryNote, 'id' | 'createdAt'>) => {
+    setDiaryNotes((prev) => [
+      {
+        ...note,
+        id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+  }, []);
+
+  const deleteDiaryNote = useCallback((id: string) => {
+    setDiaryNotes((prev) => prev.filter((n) => n.id !== id));
+  }, []);
+
   return useMemo(
     () => ({
       addresses,
+      setAddressesDirect: setAddresses,
       reminders,
+      setRemindersDirect: setReminders,
+      diaryNotes,
+      setDiaryNotesDirect: setDiaryNotes,
       addAddress,
       updateAddress,
       deleteAddress,
@@ -171,10 +224,13 @@ export function useUserScopedData(userId: string | null) {
       addReminder,
       updateReminder,
       deleteReminder,
+      addDiaryNote,
+      deleteDiaryNote,
     }),
     [
       addresses,
       reminders,
+      diaryNotes,
       addAddress,
       updateAddress,
       deleteAddress,
@@ -182,17 +238,21 @@ export function useUserScopedData(userId: string | null) {
       addReminder,
       updateReminder,
       deleteReminder,
+      addDiaryNote,
+      deleteDiaryNote,
     ]
   );
 }
 
 export const CLERK_UNCONFIGURED_MSG =
-  'Account sign-in is not yet enabled in this preview. Please try again shortly or continue browsing SUNFLORA as a guest.';
+  'Account sign-in is not yet enabled in this preview. Please add your Clerk publishable key inside .env.';
 
 export function UnconfiguredAuthProvider({ children }: { children: ReactNode }) {
   const [pendingEmail, setPendingEmail] = useState('');
   const [resetEmail, setResetEmail] = useState('');
   const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [pendingFeatureLabel, setPendingFeatureLabel] = useState<string | null>(null);
+  const [backendConnected, setBackendConnected] = useState(false);
   const scoped = useUserScopedData(null);
 
   const notConfiguredResult = useCallback(
@@ -216,7 +276,12 @@ export function UnconfiguredAuthProvider({ children }: { children: ReactNode }) 
       setResetEmail,
       returnTo,
       setReturnTo,
+      pendingFeatureLabel,
+      setPendingFeatureLabel,
+      backendConnected,
+      setBackendConnected,
       ...scoped,
+      getApiToken: async () => null,
       signInWithPassword: async () => notConfiguredResult(),
       registerAccount: async () => notConfiguredResult(),
       verifyEmailCode: async () => notConfiguredResult(),
@@ -224,16 +289,24 @@ export function UnconfiguredAuthProvider({ children }: { children: ReactNode }) 
       startGoogleAuth: async () => ({
         ok: false,
         errorCode: 'clerk_not_configured',
-        message:
-          'Google sign-in is not yet enabled in this preview. Please continue browsing as a guest or try again once account access is active.',
+        message: 'Google sign-in requires VITE_CLERK_PUBLISHABLE_KEY in .env.',
       }),
       requestPasswordReset: async () => notConfiguredResult(),
       confirmPasswordReset: async () => notConfiguredResult(),
       updateProfile: async () => notConfiguredResult(),
+      updateProfilePhoto: async () => notConfiguredResult(),
       updatePassword: async () => notConfiguredResult(),
       signOut: async () => undefined,
     }),
-    [pendingEmail, resetEmail, returnTo, scoped, notConfiguredResult]
+    [
+      pendingEmail,
+      resetEmail,
+      returnTo,
+      pendingFeatureLabel,
+      backendConnected,
+      scoped,
+      notConfiguredResult,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

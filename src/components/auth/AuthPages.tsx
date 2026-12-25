@@ -23,8 +23,16 @@ import {
   VerificationNotice,
 } from './AuthPrimitives';
 
-const LOGIN_IMAGE = '/src/assets/images/sunflora_editorial_hero_1798115308305.jpg';
-const REGISTER_IMAGE = '/src/assets/images/sunflora_florist_arranging_1798115306155.jpg';
+const LOGIN_IMAGE = '/src/assets/images/sunflora_muse_hero.jpg';
+const LOGIN_COMPANIONS: [string, string] = [
+  '/src/assets/images/sunflora_muse_closeup.jpg',
+  '/src/assets/images/sunflora_muse_joy.jpg',
+];
+const REGISTER_IMAGE = '/src/assets/images/sunflora_muse_closeup.jpg';
+const REGISTER_COMPANIONS: [string, string] = [
+  '/src/assets/images/sunflora_muse_grace.jpg',
+  '/src/assets/images/sunflora_muse_profile.jpg',
+];
 const RECOVERY_IMAGE = '/src/assets/images/sunflora_tying_bouquet_1798115306927.jpg';
 const VERIFY_IMAGE = '/src/assets/images/sunflora_delivery_prep_1798115304839.jpg';
 const SUCCESS_IMAGE = '/src/assets/images/product_pink_rose_bouquet_1798097327791.jpg';
@@ -36,7 +44,7 @@ interface CommonNavProps {
 }
 
 export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps) {
-  const { signInWithPassword, startGoogleAuth } = useAuthContext();
+  const { clerkConfigured, pendingFeatureLabel, signInWithPassword, startGoogleAuth } = useAuthContext();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,9 +82,9 @@ export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps)
       return;
     }
 
-    setFormSuccess('Signed in successfully. Opening your SUNFLORA space...');
+    setFormSuccess('Signed in successfully. Opening your personal dashboard...');
     window.setTimeout(() => {
-      onNavigate(res.nextRoute ?? 'auth-success');
+      onNavigate(res.nextRoute ?? 'account');
     }, 350);
   };
 
@@ -94,31 +102,33 @@ export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps)
   return (
     <AuthLayout
       image={LOGIN_IMAGE}
-      imageAlt="Natural bouquet of roses, lilies, sunflowers and greenery wrapped in linen"
+      imageAlt="Smiling portrait holding a fresh golden sunflower wrapped in vintage newsprint"
+      portraitMode
+      companionImages={LOGIN_COMPANIONS}
       editorialHeadline={
         <>
           A Little Beauty,
           <br />
-          <span className="italic text-[#F7C7D4]">A Little Happiness.</span>
+          <span className="italic text-[#F6D68B]">A Little Happiness.</span>
         </>
       }
-      editorialQuote="Come back to the moments worth celebrating."
+      editorialQuote="Return to the blooms, dates, and gestures worth remembering."
       editorialBottomTitle="SUNFLORA"
       editorialBottomSubtitle="Flowers, Gifts & Happiness."
-      kicker="Welcome Back"
+      kicker="Member Sign In"
       title={
         <>
-          Lovely to See You{' '}
-          <span className="italic text-[#8C1D40]">Again.</span>
+          Welcome Back to{' '}
+          <span className="italic text-[#8C1D40]">Sunflora.</span>
         </>
       }
-      description="Sign in to view your saved bouquets, track deliveries, and celebrate every special occasion."
+      description="Sign in to access your saved bouquets, track Mathura deliveries, and revisit every handwritten note."
       onBack={onClose}
       headerAction={
         <button
           type="button"
           onClick={() => onNavigate('register')}
-          className="whitespace-nowrap text-[12px] font-semibold text-[#8C1D40] underline underline-offset-4 hover:text-[#4E0F24]"
+          className="whitespace-nowrap rounded-full border border-[#C89D7C]/45 bg-[#FBF6F3] px-3.5 py-1 text-[11px] font-semibold tracking-[0.06em] text-[#450D20] transition-colors hover:bg-[#450D20] hover:text-white"
         >
           Create Account
         </button>
@@ -146,6 +156,26 @@ export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps)
       }
     >
       <div className="space-y-4">
+        {pendingFeatureLabel && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#8C1D40]/25 bg-[#FCE4EA]/60 px-3.5 py-2.5 text-[12px] leading-relaxed text-[#450D20]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#8C1D40]" />
+            <span>
+              Sign in or continue with Google to open{' '}
+              <strong className="font-semibold text-[#8C1D40]">{pendingFeatureLabel}</strong>{' '}
+              and your personal dashboard.
+            </span>
+          </div>
+        )}
+        {!clerkConfigured && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#C89D7C]/50 bg-[#FFFBF5] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#5A3A22]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#B47D5C]" />
+            <span>
+              <strong className="font-semibold text-[#3A0A1A]">Clerk key pending:</strong>{' '}
+              Add your <code className="rounded bg-[#F5E8EC] px-1 text-[10.5px] text-[#7A1937]">VITE_CLERK_PUBLISHABLE_KEY</code> inside <code className="rounded bg-[#F5E8EC] px-1 text-[10.5px] text-[#7A1937]">.env</code> to activate live sign-in.
+            </span>
+          </div>
+        )}
+
         <FormError message={formError} />
         <FormSuccess message={formSuccess} />
 
@@ -155,7 +185,7 @@ export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps)
           onClick={handleGoogle}
         />
 
-        <AuthDivider label="or continue with email" />
+        <AuthDivider label="or sign in with email" />
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <AuthInput
@@ -163,7 +193,7 @@ export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps)
             type="email"
             label="Email Address"
             autoComplete="email"
-            placeholder="Enter your email address"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -211,7 +241,13 @@ export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps)
           </AuthButton>
         </form>
 
-        <div className="pt-2 text-center text-[13px] text-[#6B4350]">
+        <div className="grid grid-cols-3 gap-2 border-t border-[#C89D7C]/22 pt-3.5 text-center text-[10px] font-medium text-[#6B4350]">
+          <span>Saved Wishlist</span>
+          <span className="border-x border-[#C89D7C]/22">Live Tracking</span>
+          <span>Gift Reminders</span>
+        </div>
+
+        <div className="pt-1 text-center text-[13px] text-[#6B4350]">
           New to SUNFLORA?{' '}
           <button
             type="button"
@@ -227,7 +263,7 @@ export function LoginPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps)
 }
 
 export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavProps) {
-  const { registerAccount, startGoogleAuth } = useAuthContext();
+  const { clerkConfigured, pendingFeatureLabel, registerAccount, startGoogleAuth } = useAuthContext();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -286,7 +322,7 @@ export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavPro
       onNavigate('verify-email');
       return;
     }
-    onNavigate(res.nextRoute ?? 'auth-success');
+    onNavigate(res.nextRoute ?? 'account');
   };
 
   const handleGoogle = async () => {
@@ -303,38 +339,40 @@ export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavPro
   return (
     <AuthLayout
       image={REGISTER_IMAGE}
-      imageAlt="SUNFLORA florist thoughtfully arranging fresh blush garden roses and botanical stems"
+      imageAlt="Warm close-up portrait holding a fresh golden sunflower wrapped in vintage newsprint"
+      portraitMode
+      companionImages={REGISTER_COMPANIONS}
       editorialHeadline={
         <>
           Let Every
           <br />
-          <span className="italic text-[#F7C7D4]">Moment Bloom.</span>
+          <span className="italic text-[#F6D68B]">Moment Bloom.</span>
         </>
       }
-      editorialQuote="Discover thoughtful flowers, beautiful gifts and a more personal way to celebrate."
+      editorialQuote="Thoughtful flowers, handwritten notes, and effortless gifting — all in one quiet place."
       editorialBottomTitle="SUNFLORA"
       editorialBottomSubtitle="Every Bloom Has a Story."
-      kicker="Join Sunflora"
+      kicker="Join The Atelier"
       title={
         <>
-          Let’s Make Every{' '}
-          <span className="italic text-[#8C1D40]">Moment Bloom.</span>
+          Create Your{' '}
+          <span className="italic text-[#8C1D40]">Sunflora Account.</span>
         </>
       }
-      description="Create your free account for faster checkout, saved addresses, and thoughtful gift reminders."
+      description="Save favourite stems, schedule special-day reminders, and enjoy faster delivery across Mathura."
       onBack={onClose}
       headerAction={
         <button
           type="button"
           onClick={() => onNavigate('login')}
-          className="whitespace-nowrap text-[12px] font-semibold text-[#8C1D40] underline underline-offset-4 hover:text-[#4E0F24]"
+          className="whitespace-nowrap rounded-full border border-[#C89D7C]/45 bg-[#FBF6F3] px-3.5 py-1 text-[11px] font-semibold tracking-[0.06em] text-[#450D20] transition-colors hover:bg-[#450D20] hover:text-white"
         >
           Sign In
         </button>
       }
       footer={
         <>
-          Protected by encrypted authentication. Review our{' '}
+          Protected by encrypted Clerk authentication. Review our{' '}
           <button
             type="button"
             onClick={() => onOpenPolicy('policies')}
@@ -347,15 +385,35 @@ export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavPro
       }
     >
       <div className="space-y-4">
+        {pendingFeatureLabel && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#8C1D40]/25 bg-[#FCE4EA]/60 px-3.5 py-2.5 text-[12px] leading-relaxed text-[#450D20]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#8C1D40]" />
+            <span>
+              Create your free account to unlock{' '}
+              <strong className="font-semibold text-[#8C1D40]">{pendingFeatureLabel}</strong>{' '}
+              plus your personal profile dashboard.
+            </span>
+          </div>
+        )}
+        {!clerkConfigured && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#C89D7C]/50 bg-[#FFFBF5] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[#5A3A22]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#B47D5C]" />
+            <span>
+              <strong className="font-semibold text-[#3A0A1A]">Clerk key pending:</strong>{' '}
+              Add your <code className="rounded bg-[#F5E8EC] px-1 text-[10.5px] text-[#7A1937]">VITE_CLERK_PUBLISHABLE_KEY</code> inside <code className="rounded bg-[#F5E8EC] px-1 text-[10.5px] text-[#7A1937]">.env</code> to enable account registration.
+            </span>
+          </div>
+        )}
+
         <FormError message={formError} />
 
         <GoogleAuthButton
-          label="Continue with Google"
+          label="Sign up with Google"
           loading={googleLoading}
           onClick={handleGoogle}
         />
 
-        <AuthDivider label="or register with email" />
+        <AuthDivider label="or create with email" />
 
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
           <AuthInput
@@ -363,7 +421,7 @@ export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavPro
             type="text"
             label="Full Name"
             autoComplete="name"
-            placeholder="Enter your full name"
+            placeholder="e.g. Ananya Sharma"
             value={fullName}
             onChange={(e) => {
               setFullName(e.target.value);
@@ -378,7 +436,7 @@ export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavPro
             type="email"
             label="Email Address"
             autoComplete="email"
-            placeholder="Enter your email address"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -394,9 +452,9 @@ export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavPro
             inputMode="numeric"
             prefixText="+91"
             label="Mobile Number"
-            hint="Order & delivery updates"
+            hint="For delivery updates"
             autoComplete="tel-national"
-            placeholder="10-digit mobile number"
+            placeholder="98765 43210"
             value={mobile}
             onChange={(e) => {
               setMobile(e.target.value.replace(/[^\d\s]/g, '').slice(0, 12));
@@ -477,10 +535,19 @@ export function RegisterPage({ onNavigate, onClose, onOpenPolicy }: CommonNavPro
             )}
           </div>
 
+          {/* Clerk Core 3 bot protection mount point */}
+          <div id="clerk-captcha" />
+
           <AuthButton type="submit" loading={loading} loadingText="Creating account...">
             Create My Account
           </AuthButton>
         </form>
+
+        <div className="grid grid-cols-3 gap-2 border-t border-[#C89D7C]/22 pt-3.5 text-center text-[10px] font-medium text-[#6B4350]">
+          <span>Faster Checkout</span>
+          <span className="border-x border-[#C89D7C]/22">Saved Addresses</span>
+          <span>Gift Reminders</span>
+        </div>
 
         <p className="pt-1 text-center text-[13px] text-[#6B4350]">
           Already have an account?{' '}
@@ -774,7 +841,7 @@ export function VerifyEmailPage({ onNavigate, onClose }: CommonNavProps) {
       return;
     }
     setSuccess('Email verified successfully!');
-    window.setTimeout(() => onNavigate('auth-success'), 500);
+    window.setTimeout(() => onNavigate('account'), 450);
   };
 
   const handleResend = async () => {

@@ -1,173 +1,14 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
 import { APPROVED_LOGO_SRC } from '../../data/storeData';
+import { FloatingPetalsBackground } from '../editorial/FloatingPetalsBackground';
 
 const AUTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-interface AuthPetal {
-  x: number;
-  y: number;
-  size: number;
-  vx: number;
-  vy: number;
-  rot: number;
-  rotSpeed: number;
-  tilt: number;
-  tiltSpeed: number;
-  swayPhase: number;
-  swayAmp: number;
-  opacity: number;
-  inner: string;
-  mid: string;
-  outer: string;
-}
-
-const AUTH_PETAL_COLORS = [
-  { inner: '#d94f75', mid: '#a6264b', outer: '#6f132e' },
-  { inner: '#ffe5ec', mid: '#f3adc1', outer: '#d57491' },
-  { inner: '#ffffff', mid: '#fef0f4', outer: '#ecc8d4' },
-  { inner: '#f4c7d3', mid: '#d4859a', outer: '#a44d66' },
-  { inner: '#e56f90', mid: '#b42e57', outer: '#7c1937' },
-];
-
 export function AuthPetalsCanvas({ density = 26 }: { density?: number }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const prefersReduced =
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    let width = canvas.parentElement?.clientWidth || window.innerWidth;
-    let height = canvas.parentElement?.clientHeight || window.innerHeight;
-    let dpr = Math.min(2, window.devicePixelRatio || 1);
-    let rafId = 0;
-    let lastTs = performance.now();
-    let elapsed = 0;
-
-    const makePetal = (scatterY = true): AuthPetal => {
-      const pal = AUTH_PETAL_COLORS[Math.floor(Math.random() * AUTH_PETAL_COLORS.length)];
-      return {
-        x: Math.random() * width,
-        y: scatterY ? Math.random() * height : -40 - Math.random() * 60,
-        size: 13 + Math.random() * 20,
-        vx: (Math.random() - 0.35) * 16,
-        vy: 14 + Math.random() * 22,
-        rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.9,
-        tilt: Math.random() * Math.PI * 2,
-        tiltSpeed: 0.6 + Math.random() * 0.9,
-        swayPhase: Math.random() * Math.PI * 2,
-        swayAmp: 12 + Math.random() * 20,
-        opacity: 0.35 + Math.random() * 0.42,
-        ...pal,
-      };
-    };
-
-    let petals: AuthPetal[] = [];
-
-    const resize = () => {
-      width = canvas.parentElement?.clientWidth || window.innerWidth;
-      height = canvas.parentElement?.clientHeight || window.innerHeight;
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (petals.length === 0) {
-        petals = Array.from({ length: width < 640 ? Math.min(14, density) : density }, () =>
-          makePetal(true)
-        );
-      }
-    };
-
-    resize();
-    const ro = new ResizeObserver(resize);
-    if (canvas.parentElement) ro.observe(canvas.parentElement);
-
-    const draw = (p: AuthPetal) => {
-      const s = p.size;
-      const fx = 0.38 + 0.62 * Math.abs(Math.cos(p.tilt));
-      const fy = 0.85 + 0.15 * Math.sin(p.tilt * 1.2);
-
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.scale(fx, fy);
-      ctx.globalAlpha = p.opacity;
-
-      const grad = ctx.createRadialGradient(-s * 0.08, -s * 0.16, s * 0.04, 0, s * 0.12, s * 0.82);
-      grad.addColorStop(0, p.inner);
-      grad.addColorStop(0.55, p.mid);
-      grad.addColorStop(1, p.outer);
-      ctx.fillStyle = grad;
-
-      ctx.beginPath();
-      ctx.moveTo(0, s * 0.5);
-      ctx.bezierCurveTo(-s * 0.58, s * 0.28, -s * 0.54, -s * 0.34, -s * 0.08, -s * 0.46);
-      ctx.quadraticCurveTo(0, -s * 0.36, s * 0.08, -s * 0.46);
-      ctx.bezierCurveTo(s * 0.54, -s * 0.34, s * 0.58, s * 0.28, 0, s * 0.5);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-      ctx.lineWidth = Math.max(0.5, s * 0.024);
-      ctx.stroke();
-
-      ctx.restore();
-    };
-
-    if (prefersReduced) {
-      ctx.clearRect(0, 0, width, height);
-      petals.forEach(draw);
-      return () => ro.disconnect();
-    }
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      elapsed += dt;
-      ctx.clearRect(0, 0, width, height);
-
-      const breeze = Math.sin(elapsed * 0.4) * 10;
-      for (let i = 0; i < petals.length; i++) {
-        const p = petals[i];
-        p.x += (p.vx + breeze + Math.sin(elapsed * 0.85 + p.swayPhase) * p.swayAmp) * dt;
-        p.y += p.vy * dt;
-        p.rot += p.rotSpeed * dt;
-        p.tilt += p.tiltSpeed * dt;
-
-        if (p.y > height + 50) {
-          petals[i] = makePetal(false);
-        }
-        if (p.x > width + 50) p.x = -35;
-        if (p.x < -50) p.x = width + 35;
-
-        draw(p);
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(rafId);
-      ro.disconnect();
-    };
-  }, [density]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full"
-    />
-  );
+  const intensity = Math.max(0.55, Math.min(1.35, density / 24));
+  return <FloatingPetalsBackground mode="modal" intensity={intensity} />;
 }
 
 /** Delicate inline botanical rose SVG accent gently swaying on form panel corners */
@@ -279,6 +120,10 @@ export function AuthHeader({ onBack, rightSlot }: AuthHeaderProps) {
 interface AuthLayoutProps {
   image: string;
   imageAlt: string;
+  /** Render the left stage as a decorated velvet-wine museum arch portrait showcase */
+  portraitMode?: boolean;
+  /** Optional accent companion photos displayed softly beside the centerpiece arch */
+  companionImages?: [string, string];
   editorialHeadline: ReactNode;
   editorialQuote: string;
   editorialBottomTitle?: string;
@@ -295,6 +140,8 @@ interface AuthLayoutProps {
 export function AuthLayout({
   image,
   imageAlt,
+  portraitMode = false,
+  companionImages,
   editorialHeadline,
   editorialQuote,
   editorialBottomTitle = 'SUNFLORA',
@@ -308,96 +155,249 @@ export function AuthLayout({
   footer,
 }: AuthLayoutProps) {
   return (
-    <div className="fixed inset-0 z-[70] flex h-screen w-screen flex-col overflow-y-auto bg-[#FFF5F7] text-[#2D141C] lg:overflow-hidden">
+    <div className="fixed inset-0 z-[70] flex h-screen w-screen flex-col overflow-y-auto bg-[#FBF6F3] text-[#2D141C] lg:overflow-hidden">
       {/* Mobile / Compact Header */}
       <div className="lg:hidden">
         <AuthHeader onBack={onBack} rightSlot={headerAction} />
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
-        {/* LEFT SIDE: ~55% (7 cols on 12) Full-Height Floral Photography + Animated Petals */}
-        <section className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-[#4E0F24] text-white sm:min-h-[320px] lg:col-span-7 lg:h-screen">
-          <motion.img
-            src={image}
-            alt={imageAlt}
-            referrerPolicy="no-referrer"
-            initial={{ scale: 1.07, opacity: 0.82 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 1.15, ease: AUTH_EASE }}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+        {/* LEFT SIDE: ~58% Velvet Wine Museum Stage (Portrait Mode) or Full-Bleed Floral Photo */}
+        <section
+          className={`relative flex flex-col justify-between overflow-hidden text-white lg:col-span-7 lg:h-screen ${
+            portraitMode
+              ? 'min-h-[420px] bg-gradient-to-br from-[#1C040B] via-[#3F0B1D] to-[#681632] sm:min-h-[480px]'
+              : 'min-h-[260px] bg-[#4E0F24] sm:min-h-[320px]'
+          }`}
+        >
+          {portraitMode ? (
+            <>
+              {/* Ambient Gold & Rose Silk Glows */}
+              <div className="pointer-events-none absolute -left-24 -top-16 h-96 w-96 rounded-full bg-[#E5B84B]/14 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-24 right-0 h-[420px] w-[420px] rounded-full bg-[#E89EB6]/16 blur-3xl" />
+              <div
+                className="pointer-events-none absolute inset-0 opacity-[0.045]"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 1px 1px, #FBF6F3 1px, transparent 0)',
+                  backgroundSize: '26px 26px',
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <motion.img
+                src={image}
+                alt={imageAlt}
+                referrerPolicy="no-referrer"
+                initial={{ scale: 1.07, opacity: 0.82 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 1.15, ease: AUTH_EASE }}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+              {/* Measured Wine-Rose Scrim for luxurious readability */}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#3A091A]/88 via-[#4E0F24]/45 to-[#4E0F24]/28" />
+            </>
+          )}
 
-          {/* Measured Wine-Rose Scrim for luxurious readability */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#3A091A]/88 via-[#4E0F24]/45 to-[#4E0F24]/28" />
-
-          {/* Gently drifting crimson, blush & white rose petals over photograph */}
-          <div className="absolute inset-0 z-10 overflow-hidden opacity-85">
-            <AuthPetalsCanvas density={22} />
+          {/* Multi-flower petals drifting gently across the portrait stage */}
+          <div className="absolute inset-0 z-10 overflow-hidden opacity-80">
+            <AuthPetalsCanvas density={portraitMode ? 24 : 22} />
           </div>
 
           {/* Desktop Top Back Link */}
-          <div className="relative z-20 hidden items-center justify-between px-10 pt-8 lg:flex">
+          <div className="relative z-20 hidden items-center justify-between px-10 pt-7 lg:flex">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-2 whitespace-nowrap border border-white/30 bg-[#4E0F24]/35 px-4 py-2 text-[12px] font-medium tracking-[0.08em] text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#4E0F24]"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E9CEB7]/40 bg-[#2A0612]/45 px-4 py-2 text-[11.5px] font-medium tracking-[0.1em] text-[#FBF6F3] uppercase backdrop-blur-sm transition-colors hover:bg-[#FBF6F3] hover:text-[#3A0A1A]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back to SUNFLORA</span>
             </button>
-            <div className="bg-white/95 px-3 py-1.5 shadow-sm">
+            <div className="rounded-full bg-white/95 px-4 py-1.5 shadow-sm ring-1 ring-[#E9CEB7]/45">
               <img
                 src={APPROVED_LOGO_SRC}
                 alt="SUNFLORA"
-                className="h-7 w-auto object-contain mix-blend-multiply"
+                className="h-6 w-auto object-contain mix-blend-multiply"
               />
             </div>
           </div>
 
+          {/* Centerpiece Decorated Cathedral Arch Portrait Showcase */}
+          {portraitMode && (
+            <div className="relative z-20 flex flex-1 items-center justify-center px-6 pt-6 pb-2 sm:px-10 lg:pt-2">
+              <div className="relative flex items-center justify-center">
+                {/* Soft Companion Portrait Left (Desktop) */}
+                {companionImages?.[0] && (
+                  <motion.div
+                    initial={{ opacity: 0, x: -16, rotate: -7 }}
+                    animate={{ opacity: 0.72, x: 0, rotate: -7 }}
+                    transition={{ duration: 0.9, delay: 0.25, ease: AUTH_EASE }}
+                    className="hidden -mr-10 mt-14 w-[148px] shrink-0 overflow-hidden rounded-t-[999px] rounded-b-xl bg-[#FBF6F3]/92 p-1.5 shadow-[0_26px_48px_-20px_rgba(0,0,0,0.65)] ring-1 ring-[#E9CEB7]/45 xl:block"
+                  >
+                    <div className="aspect-[3/3.8] overflow-hidden rounded-t-[999px] rounded-b-lg bg-[#2D141C]">
+                      <img
+                        src={companionImages[0]}
+                        alt=""
+                        aria-hidden="true"
+                        style={{
+                          filter: 'contrast(1.04) saturate(0.9) sepia(0.08) brightness(1.0)',
+                        }}
+                        className="h-full w-full object-cover object-[50%_26%]"
+                      />
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Main Hero Cathedral Arch Frame */}
+                <motion.div
+                  initial={{ opacity: 0, y: 26, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.8, ease: AUTH_EASE }}
+                  className="relative z-10 w-[270px] sm:w-[320px] lg:w-[348px] xl:w-[372px]"
+                >
+                  {/* Delicate Outer Champagne Halo Arch */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-3.5 -top-3.5 h-[98%] w-[98%] rounded-t-[999px] rounded-b-[28px] border border-[#E9CEB7]/38"
+                  />
+
+                  {/* Subtle Double-Bordered Ivory & Gold Arch Frame */}
+                  <div className="relative overflow-hidden rounded-t-[999px] rounded-b-[26px] bg-gradient-to-b from-[#FFFFFF] via-[#FBF5F0] to-[#EADAD2] p-2.5 shadow-[0_38px_80px_-24px_rgba(0,0,0,0.82)] ring-1 ring-[#E9CEB7]/75">
+                    <div className="relative aspect-[3.7/4.55] overflow-hidden rounded-t-[999px] rounded-b-[18px] bg-[#2D141C]">
+                      <motion.img
+                        src={image}
+                        alt={imageAlt}
+                        initial={{ scale: 1.06 }}
+                        animate={{ scale: 1.01 }}
+                        transition={{ duration: 1.25, ease: AUTH_EASE }}
+                        style={{
+                          filter:
+                            'contrast(1.05) saturate(0.94) sepia(0.06) brightness(1.03)',
+                        }}
+                        className="h-full w-full object-cover object-[56%_18%]"
+                      />
+                      {/* Soft Wine-Rose Vignette to blend edges seamlessly */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'radial-gradient(ellipse at 55% 46%, rgba(255,246,240,0) 48%, rgba(34,6,15,0.38) 100%)',
+                        }}
+                      />
+                      {/* Gentle Bottom Label Scrim */}
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-[#1E040C]/72 via-[#1E040C]/16 to-transparent px-4 pb-3.5 pt-10">
+                        <span className="text-[9.5px] font-semibold tracking-[0.22em] text-[#F6D68B] uppercase">
+                          Sunflower Muse
+                        </span>
+                        <span className="font-editorial text-[13px] italic text-[#FBF6F3]">
+                          Est. Mathura
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Floating Champagne Pill Badge */}
+                  <motion.div
+                    animate={{ y: [0, -5, 0] }}
+                    transition={{ duration: 4.6, repeat: Infinity, ease: 'easeInOut' }}
+                    className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#E9CEB7]/70 bg-[#2A0612]/95 px-4 py-1 text-[9.5px] font-semibold tracking-[0.22em] text-[#F6D68B] uppercase shadow-lg backdrop-blur-md"
+                  >
+                    ◆ Hand-Tied With Love ◆
+                  </motion.div>
+                </motion.div>
+
+                {/* Soft Companion Portrait Right (Desktop) */}
+                {companionImages?.[1] && (
+                  <motion.div
+                    initial={{ opacity: 0, x: 16, rotate: 7 }}
+                    animate={{ opacity: 0.72, x: 0, rotate: 7 }}
+                    transition={{ duration: 0.9, delay: 0.32, ease: AUTH_EASE }}
+                    className="hidden -ml-10 mt-16 w-[142px] shrink-0 overflow-hidden rounded-t-[999px] rounded-b-xl bg-[#FBF6F3]/92 p-1.5 shadow-[0_26px_48px_-20px_rgba(0,0,0,0.65)] ring-1 ring-[#E9CEB7]/45 xl:block"
+                  >
+                    <div className="aspect-[3/3.8] overflow-hidden rounded-t-[999px] rounded-b-lg bg-[#2D141C]">
+                      <img
+                        src={companionImages[1]}
+                        alt=""
+                        aria-hidden="true"
+                        style={{
+                          filter: 'contrast(1.04) saturate(0.9) sepia(0.08) brightness(1.0)',
+                        }}
+                        className="h-full w-full object-cover object-[46%_20%]"
+                      />
+                    </div>
+                  </motion.div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Editorial Copy Overlay */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.12, ease: AUTH_EASE }}
-            className="relative z-20 flex flex-1 flex-col justify-end px-6 py-8 sm:px-10 sm:py-10 lg:px-14 lg:py-12"
+            transition={{ duration: 0.8, delay: 0.14, ease: AUTH_EASE }}
+            className={`relative z-20 flex flex-col px-6 sm:px-10 lg:px-14 ${
+              portraitMode
+                ? 'items-center pb-7 pt-7 text-center lg:pb-8 lg:pt-5'
+                : 'flex-1 justify-end py-8 sm:py-10 lg:py-12'
+            }`}
           >
-            <p className="text-[11px] font-semibold tracking-[0.22em] text-[#FCE4EA] uppercase">
-              Mathura · Floral Boutique
-            </p>
+            {!portraitMode && (
+              <p className="text-[11px] font-semibold tracking-[0.22em] text-[#FCE4EA] uppercase">
+                Mathura · Floral Boutique
+              </p>
+            )}
             <h2
-              className="font-editorial mt-3 text-[28px] leading-[1.08] tracking-[-0.02em] text-white sm:text-[38px] lg:text-[50px]"
+              className={`font-editorial leading-[1.08] tracking-[-0.02em] text-white ${
+                portraitMode
+                  ? 'text-[26px] sm:text-[32px] lg:text-[36px]'
+                  : 'mt-3 text-[28px] sm:text-[38px] lg:text-[50px]'
+              }`}
               style={{ textWrap: 'balance' }}
             >
               {editorialHeadline}
             </h2>
-            <p className="font-editorial mt-3 max-w-lg text-[16px] italic leading-relaxed text-[#FCE4EA] sm:text-[19px]">
+            <p
+              className={`font-editorial mt-2 italic leading-relaxed text-[#F2DCE3] ${
+                portraitMode
+                  ? 'max-w-md text-[14.5px] sm:text-[16px]'
+                  : 'max-w-lg text-[16px] sm:text-[19px]'
+              }`}
+            >
               “{editorialQuote}”
             </p>
 
             {/* Bottom Signature */}
-            <div className="mt-6 flex items-center justify-between border-t border-white/25 pt-4 lg:mt-10 lg:pt-5">
-              <div>
-                <p className="text-[13px] font-semibold tracking-[0.18em] text-white uppercase">
+            <div
+              className={`flex w-full items-center justify-between border-t border-[#E9CEB7]/25 pt-3.5 ${
+                portraitMode ? 'mt-5 max-w-xl' : 'mt-6 lg:mt-10 lg:pt-5'
+              }`}
+            >
+              <div className="text-left">
+                <p className="text-[12px] font-semibold tracking-[0.2em] text-white uppercase">
                   {editorialBottomTitle}
                 </p>
-                <p className="mt-0.5 text-[12px] text-[#FCE4EA]/90">
+                <p className="mt-0.5 text-[11.5px] text-[#E9CEB7]/90">
                   {editorialBottomSubtitle}
                 </p>
               </div>
-              <p className="hidden text-[11.5px] italic text-white/80 sm:block">
+              <p className="hidden text-[11px] italic text-white/75 sm:block">
                 Every Bloom Has a Story.
               </p>
             </div>
           </motion.div>
         </section>
 
-        {/* RIGHT SIDE: ~45% (5 cols on 12) Crisp White & Blush Form Sanctuary */}
-        <section className="relative flex min-h-0 flex-col overflow-x-clip bg-gradient-to-b from-white via-[#FFF9FA] to-[#FCE4EA]/45 px-5 py-8 sm:px-10 lg:col-span-5 lg:h-screen lg:overflow-y-auto lg:px-12 lg:py-10">
+        {/* RIGHT SIDE: ~42% (5 cols on 12) Crisp Porcelain & Blush Form Sanctuary */}
+        <section className="relative flex min-h-0 flex-col overflow-x-clip bg-gradient-to-b from-[#FFFFFF] via-[#FBF6F3] to-[#F4E4E9]/55 px-5 py-8 sm:px-10 lg:col-span-5 lg:h-screen lg:overflow-y-auto lg:px-12 lg:py-10">
           {/* Soft ambient floating petals behind the form card */}
-          <div className="pointer-events-none fixed inset-y-0 right-0 z-0 hidden opacity-40 lg:block lg:w-[41.6667%]">
+          <div className="pointer-events-none fixed inset-y-0 right-0 z-0 hidden opacity-45 lg:block lg:w-[41.6667%]">
             <AuthPetalsCanvas density={12} />
           </div>
-          <div className="pointer-events-none absolute inset-0 z-0 opacity-40 lg:hidden">
+          <div className="pointer-events-none absolute inset-0 z-0 opacity-45 lg:hidden">
             <AuthPetalsCanvas density={10} />
           </div>
 
@@ -409,7 +409,7 @@ export function AuthLayout({
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, delay: 0.08, ease: AUTH_EASE }}
-            className="relative z-10 mx-auto my-auto w-full max-w-[440px] border border-[#8C1D40]/14 bg-white/95 p-6 shadow-[0_28px_64px_-32px_rgba(140,29,64,0.28)] backdrop-blur-sm sm:p-8"
+            className="relative z-10 mx-auto my-auto w-full max-w-[440px] rounded-2xl border border-[#C89D7C]/32 bg-white/96 p-6 shadow-[0_30px_68px_-30px_rgba(68,14,32,0.28)] backdrop-blur-sm sm:p-8"
           >
             {/* Desktop quick link row */}
             {headerAction && (

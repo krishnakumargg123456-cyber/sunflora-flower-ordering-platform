@@ -11,12 +11,13 @@ export type AuthRoute =
 
 export type AccountTab =
   | 'overview'
+  | 'profile'
   | 'orders'
   | 'track'
   | 'wishlist'
   | 'addresses'
-  | 'profile'
   | 'reminders'
+  | 'diary'
   | 'notifications'
   | 'security';
 
@@ -38,6 +39,15 @@ export interface AuthUser {
   phone: string;
   photoUrl?: string;
   dateOfBirth?: string;
+  anniversaryDate?: string;
+  city?: string;
+  pincode?: string;
+  bio?: string;
+  favoriteFlower?: string;
+  defaultDeliveryNote?: string;
+  hasGoogleConnected?: boolean;
+  hasPassword?: boolean;
+  authProviderLabel?: string;
   role: UserRole;
   createdAt: string;
   lastSignInAt?: string;
@@ -68,6 +78,16 @@ export interface GiftReminder {
   channel: 'Email' | 'SMS' | 'In-app';
 }
 
+export interface DiaryNote {
+  id: string;
+  bouquetTitle: string;
+  recipientName?: string;
+  senderName?: string;
+  occasionTag: string;
+  message: string;
+  createdAt: string;
+}
+
 export interface AuthActionResult {
   ok: boolean;
   message?: string;
@@ -83,6 +103,20 @@ export interface RegisterPayload {
   password: string;
   confirmPassword: string;
   acceptedTerms: boolean;
+}
+
+export interface ProfileUpdatePayload {
+  fullName: string;
+  mobile: string;
+  dateOfBirth?: string;
+  anniversaryDate?: string;
+  city?: string;
+  pincode?: string;
+  bio?: string;
+  favoriteFlower?: string;
+  defaultDeliveryNote?: string;
+  photoUrl?: string;
+  prefs?: CommunicationPrefs;
 }
 
 export interface PasswordStrengthInfo {

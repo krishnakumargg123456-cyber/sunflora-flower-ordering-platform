@@ -28,6 +28,7 @@ import {
   OrderTrackerModal,
   type InfoModalTab,
 } from './components/store/ExtraModals';
+import { GiftFinderFab } from './components/store/GiftFinderModal';
 import {
   AccountInfoModal,
   ArticleReaderModal,
@@ -37,8 +38,9 @@ import {
   StoreCartDrawer,
 } from './components/store/StoreOverlays';
 
-import { AuthenticateWithRedirectCallback } from '@clerk/clerk-react';
+import { AuthenticateWithRedirectCallback } from '@clerk/react';
 import { useAuthContext } from './auth/AuthContext';
+import { sunfloraApi } from './lib/api';
 import type { AccountTab, AuthRoute } from './auth/types';
 import {
   AuthSuccessPage,
@@ -56,7 +58,7 @@ const STORAGE_WISHLIST_KEY = 'sunflora_wishlist_v1';
 const STORAGE_CITY_KEY = 'sunflora_city_v1';
 const STORAGE_PIN_KEY = 'sunflora_pin_v1';
 const STORAGE_ORDERS_KEY = 'sunflora_orders_v1';
-const STORAGE_CATALOG_KEY = 'sunflora_catalog_v1';
+const STORAGE_CATALOG_KEY = 'sunflora_catalog_v7';
 const STORAGE_CITIES_KEY = 'sunflora_cities_v1';
 
 function parseAuthHash(hash: string): {
@@ -98,6 +100,10 @@ function parseAuthHash(hash: string): {
       return { route: 'account', tab: 'addresses', ssoCallback: false };
     case 'account/reminders':
       return { route: 'account', tab: 'reminders', ssoCallback: false };
+    case 'account/diary':
+      return { route: 'account', tab: 'diary', ssoCallback: false };
+    case 'dashboard':
+      return { route: 'account', tab: 'overview', ssoCallback: false };
     default:
       return { route: null, tab: 'overview', ssoCallback: false };
   }
@@ -123,11 +129,46 @@ export default function App() {
   const [catalogProducts, setCatalogProducts] = useState<StoreProduct[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CATALOG_KEY);
-      return saved ? (JSON.parse(saved) as StoreProduct[]) : STORE_PRODUCTS;
+      if (!saved) return STORE_PRODUCTS;
+      const parsed = JSON.parse(saved) as StoreProduct[];
+      const map = new Map(parsed.map((p) => [p.id, p]));
+      return STORE_PRODUCTS.map((fresh) => {
+        const prev = map.get(fresh.id);
+        if (!prev) return fresh;
+        return {
+          ...fresh,
+          price: prev.price ?? fresh.price,
+          mrp: prev.mrp ?? fresh.mrp,
+          isSeasonal: prev.isSeasonal ?? fresh.isSeasonal,
+          cityAvailability: prev.cityAvailability ?? fresh.cityAvailability,
+        };
+      });
     } catch {
       return STORE_PRODUCTS;
     }
   });
+
+  // Always keep catalog synced with latest STORE_PRODUCTS definitions (including across Vite HMR)
+  useEffect(() => {
+    setCatalogProducts((prev) => {
+      const prevIds = new Set(prev.map((p) => p.id));
+      const missingField = prev.some((p) => !p.flowerName || !p.stemType);
+      const missingItem = STORE_PRODUCTS.some((sp) => !prevIds.has(sp.id));
+      if (!missingField && !missingItem && prev.length >= STORE_PRODUCTS.length) return prev;
+      const map = new Map(prev.map((p) => [p.id, p]));
+      return STORE_PRODUCTS.map((fresh) => {
+        const old = map.get(fresh.id);
+        if (!old) return fresh;
+        return {
+          ...fresh,
+          price: old.price ?? fresh.price,
+          mrp: old.mrp ?? fresh.mrp,
+          isSeasonal: old.isSeasonal ?? fresh.isSeasonal,
+          cityAvailability: old.cityAvailability ?? fresh.cityAvailability,
+        };
+      });
+    });
+  }, []);
   const [cityRegistry, setCityRegistry] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_CITIES_KEY);
@@ -186,8 +227,17 @@ export default function App() {
   const [activeArticle, setActiveArticle] = useState<BlogArticle | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
 
-  const { clerkConfigured, isLoaded: authLoaded, isSignedIn, user: authUser, setReturnTo } =
-    useAuthContext();
+  const {
+    clerkConfigured,
+    isLoaded: authLoaded,
+    isSignedIn,
+    user: authUser,
+    setReturnTo,
+    setPendingFeatureLabel,
+    getApiToken,
+  } = useAuthContext();
+
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
   const [authRoute, setAuthRoute] = useState<AuthRoute>(
     () => parseAuthHash(window.location.hash).route
@@ -249,6 +299,47 @@ export default function App() {
       window.history.replaceState(null, '', '#login');
     }
   }, [authLoaded, authRoute, isSignedIn, clerkConfigured, setReturnTo]);
+
+  // Global homepage feature auth gate:
+  // If user is not signed in yet, smoothly prompt account creation first
+  const requireAuthFor = useCallback(
+    (featureLabel: string, action: () => void) => {
+      if (isSignedIn || !clerkConfigured) {
+        action();
+        return;
+      }
+      setPendingFeatureLabel(featureLabel);
+      setPendingAction(() => action);
+      setReturnTo('account');
+      navigateAuth('register');
+    },
+    [isSignedIn, clerkConfigured, setPendingFeatureLabel, setReturnTo, navigateAuth]
+  );
+
+  // Sync wishlist, orders & diary from SUNFLORA Express backend when authenticated
+  useEffect(() => {
+    if (!authLoaded || !isSignedIn) return;
+    let cancelled = false;
+    (async () => {
+      const token = await getApiToken();
+      if (!token || cancelled) return;
+      const res = await sunfloraApi.getMe(token);
+      if (!res.ok || !res.data || cancelled) return;
+      if (res.data.wishlist.length > 0) {
+        setWishlistIds((prev) => Array.from(new Set([...res.data!.wishlist, ...prev])));
+      }
+      if (res.data.orders.length > 0) {
+        setDemoOrders((prev) => {
+          const map = new Map(prev.map((o) => [o.orderId, o]));
+          for (const ord of res.data!.orders) map.set(ord.orderId, ord);
+          return Array.from(map.values()).slice(0, 30);
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoaded, isSignedIn, getApiToken]);
 
   // Scope cart & wishlist persistence per authenticated user while preserving guest items on sign-in
   const cartStorageKey = authUser?.id ? `sunflora_cart_${authUser.id}` : STORAGE_CART_KEY;
@@ -417,11 +508,24 @@ export default function App() {
   };
 
   const handleToggleWishlist = (productId: string) => {
+    if (!isSignedIn && clerkConfigured) {
+      requireAuthFor('Saved Wishlist', () => {
+        setWishlistIds((prev) =>
+          prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+        );
+      });
+      return;
+    }
     setWishlistIds((prev) =>
       prev.includes(productId)
         ? prev.filter((id) => id !== productId)
         : [...prev, productId]
     );
+    if (isSignedIn) {
+      void getApiToken().then((token) => {
+        if (token) void sunfloraApi.toggleWishlist(productId, token);
+      });
+    }
   };
 
   const handleUpdateQty = (id: string, delta: number) => {
@@ -468,7 +572,20 @@ export default function App() {
   }, []);
 
   const handleOrderPlaced = (order: DemoOrderRecord) => {
-    setDemoOrders((prev) => [order, ...prev].slice(0, 10));
+    setDemoOrders((prev) => [order, ...prev].slice(0, 20));
+    if (isSignedIn) {
+      void getApiToken().then((token) => {
+        if (token) void sunfloraApi.createOrder(order, token);
+      });
+    }
+  };
+
+  const handleCancelOrder = (orderId: string) => {
+    if (isSignedIn) {
+      void getApiToken().then((token) => {
+        if (token) void sunfloraApi.cancelOrder(orderId, token);
+      });
+    }
   };
 
   const handleAdminUpdateProduct = (
@@ -537,6 +654,9 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#FFF5F7] text-[#2D141C]">
+        {/* Multi-flower petals gently drifting from every direction across the entire website */}
+        <FloatingPetalsBackground mode="fixed" intensity={0.95} />
+
         {/* 1. Single Unified Frosted Header — fixed at the very top of the front page */}
         <EditorialHeader
           activeCity={activeCity}
@@ -546,15 +666,27 @@ export default function App() {
           authUser={authUser}
           isSignedIn={isSignedIn}
           onOpenAuth={(route, tab) => navigateAuth(route, tab)}
-          onOpenMenu={handleOpenMenuWith}
-          onOpenBuilder={() => setBuilderOpen(true)}
-          onOpenGiftFinder={() => setGiftFinderOpen(true)}
-          onOpenLocation={() => setAccountOpen(true)}
-          onOpenSearch={() => {
-            setSearchDraft(searchQuery);
-            setSearchOpen(true);
-          }}
-          onOpenBag={() => setCartOpen(true)}
+          onOpenMenu={(opts) =>
+            requireAuthFor('Flower Shop', () => handleOpenMenuWith(opts))
+          }
+          onOpenBuilder={() =>
+            requireAuthFor('Bouquet Studio', () => setBuilderOpen(true))
+          }
+          onOpenGiftFinder={() =>
+            requireAuthFor('Gift Finder', () => setGiftFinderOpen(true))
+          }
+          onOpenLocation={() =>
+            requireAuthFor('Delivery Zones', () => setAccountOpen(true))
+          }
+          onOpenSearch={() =>
+            requireAuthFor('Search Flowers', () => {
+              setSearchDraft(searchQuery);
+              setSearchOpen(true);
+            })
+          }
+          onOpenBag={() =>
+            requireAuthFor('Shopping Bag', () => setCartOpen(true))
+          }
           onOpenInfo={(tab) => setInfoTab(tab)}
           onOpenShowcase={handleScrollToAnimation}
         />
@@ -564,10 +696,21 @@ export default function App() {
           activeCity={activeCity}
           selectedPinZone={selectedPinZone}
           products={cityProducts}
-          onOpenMenu={handleOpenMenuWith}
-          onSelectProduct={(p) => setSelectedProduct(p)}
-          onQuickAdd={handleQuickAdd}
-          onOpenBag={() => setCartOpen(true)}
+          onOpenMenu={(opts) =>
+            requireAuthFor('Flower Shop', () => handleOpenMenuWith(opts))
+          }
+          onSelectProduct={(p) =>
+            requireAuthFor(p.name, () => setSelectedProduct(p))
+          }
+          onQuickAdd={(p) =>
+            requireAuthFor(`Add ${p.name}`, () => {
+              handleQuickAdd(p);
+              setCartOpen(true);
+            })
+          }
+          onOpenBag={() =>
+            requireAuthFor('Shopping Bag', () => setCartOpen(true))
+          }
           onSkipToStore={handleScrollToStore}
         />
 
@@ -576,7 +719,6 @@ export default function App() {
           id="editorial-store-shell"
           className="editorial-stage-bg relative z-10 scroll-mt-20 overflow-x-clip"
         >
-          <FloatingPetalsBackground />
           <div className="relative z-10">
             <EditorialHomepage
               activeCity={activeCity}
@@ -587,22 +729,62 @@ export default function App() {
               orderCount={demoOrders.length}
               onSelectCity={handleSelectCity}
               onSelectPinZone={setSelectedPinZone}
-              onOpenMenu={handleOpenMenuWith}
-              onOpenBuilder={() => setBuilderOpen(true)}
-              onOpenGiftFinder={() => setGiftFinderOpen(true)}
-              onOpenTracker={() => setTrackerOpen(true)}
-              onOpenBag={() => setCartOpen(true)}
-              onOpenAdmin={() => setAdminOpen(true)}
+              onOpenMenu={(opts) =>
+                requireAuthFor('Flower Shop', () => handleOpenMenuWith(opts))
+              }
+              onOpenBuilder={() =>
+                requireAuthFor('Bouquet Studio', () => setBuilderOpen(true))
+              }
+              onOpenGiftFinder={() =>
+                requireAuthFor('Gift Finder', () => setGiftFinderOpen(true))
+              }
+              onOpenTracker={() =>
+                requireAuthFor('Order Tracker', () => setTrackerOpen(true))
+              }
+              onOpenBag={() =>
+                requireAuthFor('Shopping Bag', () => setCartOpen(true))
+              }
+              onOpenAdmin={() =>
+                requireAuthFor('Admin Preview', () => setAdminOpen(true))
+              }
               onOpenInfo={(tab) => setInfoTab(tab)}
               onOpenArticle={(article) => setActiveArticle(article)}
-              onSelectProduct={(p) => setSelectedProduct(p)}
+              onSelectProduct={(p) =>
+                requireAuthFor(p.name, () => setSelectedProduct(p))
+              }
               onToggleWishlist={handleToggleWishlist}
-              onQuickAdd={handleQuickAdd}
+              onQuickAdd={(p) =>
+                requireAuthFor(`Add ${p.name}`, () => {
+                  handleQuickAdd(p);
+                  setCartOpen(true);
+                })
+              }
               onOpenShowcase={handleScrollToAnimation}
-              onOpenAuth={() => navigateAuth(isSignedIn ? 'account' : 'login')}
+              onOpenAuth={() => navigateAuth(isSignedIn ? 'account' : 'register')}
             />
           </div>
         </div>
+
+        {/* Floating Homepage Gift Finder Icon — opens the animated slide-over Gift Finder Studio */}
+        {!authRoute &&
+          !ssoCallback &&
+          !menuOpen &&
+          !searchOpen &&
+          !cartOpen &&
+          !builderOpen &&
+          !accountOpen &&
+          !giftFinderOpen &&
+          !trackerOpen &&
+          !adminOpen &&
+          !infoTab &&
+          !activeArticle &&
+          !selectedProduct && (
+            <GiftFinderFab
+              onClick={() =>
+                requireAuthFor('Gift Finder', () => setGiftFinderOpen(true))
+              }
+            />
+          )}
 
         {/* Preserved Interactive Overlays */}
         <FlowerMenuModal
@@ -730,13 +912,13 @@ export default function App() {
 
         {/* Clerk SSO Redirect Callback Handler */}
         {ssoCallback && clerkConfigured && (
-          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#FFF5F7] text-[#8C1D40]">
-            <div className="space-y-3 text-center">
-              <p className="font-editorial text-[26px]">Completing your sign-in...</p>
-              <p className="text-[13px] text-[#6B4350]">Returning you to SUNFLORA.</p>
+          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#FBF6F3] text-[#450D20]">
+            <div className="space-y-3 rounded-3xl border border-[#C89D7C]/35 bg-white px-10 py-8 text-center shadow-xl">
+              <p className="font-editorial text-[28px]">Completing Google Sign-In...</p>
+              <p className="text-[13px] text-[#6B4350]">Opening your personal SUNFLORA dashboard.</p>
               <AuthenticateWithRedirectCallback
-                signInForceRedirectUrl="/#auth-success"
-                signUpForceRedirectUrl="/#auth-success"
+                signInForceRedirectUrl="/#account"
+                signUpForceRedirectUrl="/#account"
               />
             </div>
           </div>
@@ -798,6 +980,16 @@ export default function App() {
             onChangeTab={(tab) => navigateAuth('account', tab)}
             onNavigateAuth={(r) => navigateAuth(r)}
             onClose={() => navigateAuth(null)}
+            onResumePendingFeature={
+              pendingAction
+                ? () => {
+                    const fn = pendingAction;
+                    setPendingAction(null);
+                    navigateAuth(null);
+                    fn();
+                  }
+                : undefined
+            }
             orders={demoOrders}
             wishlistProducts={catalogProducts.filter((p) => wishlistIds.includes(p.id))}
             activeCity={activeCity}
@@ -806,6 +998,7 @@ export default function App() {
             onToggleWishlist={handleToggleWishlist}
             onQuickAdd={handleQuickAdd}
             onReorderItems={(items) => items.forEach((it) => handleAddToCart(it))}
+            onCancelOrder={handleCancelOrder}
             onOpenBag={() => {
               navigateAuth(null);
               setCartOpen(true);
@@ -813,6 +1006,10 @@ export default function App() {
             onOpenMenu={() => {
               navigateAuth(null);
               handleOpenMenuWith({ section: 'all' });
+            }}
+            onOpenBuilder={() => {
+              navigateAuth(null);
+              setBuilderOpen(true);
             }}
             onOpenInfo={(tab) => setInfoTab(tab)}
           />
