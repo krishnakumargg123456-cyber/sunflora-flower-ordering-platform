@@ -4,6 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 export interface AuthenticatedRequest extends Request {
   authUserId?: string;
   authEmail?: string;
+  authRole?: 'customer' | 'admin' | 'manager';
   authMethod?: 'clerk_jwt';
 }
 

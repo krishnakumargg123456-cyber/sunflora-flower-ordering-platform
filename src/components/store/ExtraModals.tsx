@@ -8,15 +8,19 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Droplets,
+  Feather,
   FileText,
   Flower2,
   Heart,
+  Leaf,
   Loader2,
   Mail,
   MapPin,
   PackageCheck,
   Phone,
   Printer,
+  Quote,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -200,7 +204,7 @@ export function OrderTrackerModal({
         initial={{ opacity: 0, y: 18, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.28, ease: MODAL_EASE }}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[#C89D7C]/45 bg-[#FBF6F3] text-[#2A1019] shadow-[0_34px_80px_-24px_rgba(20,3,8,0.68)]"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-[#C89D7C]/45 bg-[#FBF6F3] text-[#2A1019] shadow-[0_34px_80px_-24px_rgba(20,3,8,0.68)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Velvet Wine Header */}
@@ -625,7 +629,7 @@ export function InfoPoliciesModal({
         initial={{ opacity: 0, y: 18, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.28, ease: MODAL_EASE }}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[#C89D7C]/45 bg-[#FBF6F3] text-[#2A1019] shadow-[0_34px_80px_-24px_rgba(20,3,8,0.68)]"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-[#C89D7C]/45 bg-[#FBF6F3] text-[#2A1019] shadow-[0_34px_80px_-24px_rgba(20,3,8,0.68)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Velvet Header with Animated Tab Underline */}
@@ -691,50 +695,267 @@ export function InfoPoliciesModal({
             {tab === 'about' && (
               <motion.div
                 key="about"
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.24, ease: MODAL_EASE }}
-                className="space-y-6 text-sm leading-relaxed text-[#4E2232]"
+                transition={{ duration: 0.28, ease: MODAL_EASE }}
+                className="space-y-7 text-sm leading-relaxed text-[#4E2232]"
               >
-                <div className="overflow-hidden rounded-2xl border border-[#C89D7C]/40 bg-white p-2 shadow-sm">
-                  <img
-                    src="/src/assets/images/sunflora_florist_arranging_1798115306155.jpg"
-                    alt="Florist hands arranging fresh garden roses and chamomile in SUNFLORA Mathura studio"
-                    className="aspect-[16/9] w-full rounded-xl object-cover"
-                  />
+                {/* Framed Atelier Hero Spread */}
+                <div className="group relative overflow-hidden rounded-[22px] border border-[#C89D7C]/45 bg-white p-2 shadow-[0_18px_42px_-24px_rgba(42,16,25,0.45)]">
+                  <div className="relative overflow-hidden rounded-[15px]">
+                    <motion.img
+                      initial={{ scale: 1.06 }}
+                      animate={{ scale: 1 }}
+                      transition={{ duration: 1.1, ease: MODAL_EASE }}
+                      src="/src/assets/images/sunflora_florist_arranging_1798115306155.jpg"
+                      alt="Florist hands arranging fresh garden roses and chamomile in SUNFLORA Mathura studio"
+                      className="aspect-[16/9] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1E040C]/82 via-[#1E040C]/16 to-transparent" />
+                    <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-end justify-between gap-3 sm:inset-x-5 sm:bottom-5">
+                      <div>
+                        <p className="inline-flex items-center gap-1.5 rounded-full border border-[#F6D68B]/40 bg-[#1E040C]/55 px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-[#F6D68B] uppercase backdrop-blur-xs">
+                          <Sparkles className="h-3 w-3" />
+                          Krishna Nagar Atelier · 5:00 AM
+                        </p>
+                        <p className="font-editorial mt-2 text-[20px] leading-tight text-white sm:text-[24px]">
+                          Hand-tied with patience, never plastic.
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-white/25 bg-white/12 px-3 py-1 text-[10.5px] font-medium tracking-[0.08em] text-white/95 backdrop-blur-xs">
+                        {activeCity.name} · {activeCity.defaultPincode}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <p className="font-editorial text-[24px] leading-snug text-[#2A1019]">
+                {/* Manifesto Pull Quote & Narrative */}
+                <div className="relative rounded-[22px] border border-[#C89D7C]/30 bg-white px-6 py-6 shadow-xs sm:px-8 sm:py-7">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F6E9ED] text-[#6E1734]">
+                      <Quote className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="h-px flex-1 bg-gradient-to-r from-[#C89D7C]/60 to-transparent" />
+                    <span className="text-[10px] font-semibold tracking-[0.22em] text-[#9E6B4F] uppercase">
+                      Studio Manifesto
+                    </span>
+                  </div>
+
+                  <p className="font-editorial mt-4 text-[26px] leading-[1.22] text-[#2A1019] sm:text-[31px]">
                     “Every bloom has a story. Every gift carries a feeling.”
                   </p>
-                  <p className="mt-3 text-[14px] leading-[1.75] text-[#5C3A45]">
-                    SUNFLORA began in <strong>{activeCity.name}, {activeCity.state}</strong> with a quiet commitment: fresh flowers should never feel rushed, wrapped in harsh cellophane plastic, or detached from the message you wanted to share.
-                  </p>
-                  <p className="mt-3 text-[14px] leading-[1.75] text-[#5C3A45]">
-                    Every morning at 5 AM, our florists condition roses, golden sunflowers, peonies, sacred lotus, lilies, and meadow stems — wrapping each bunch in breathable cotton-linen paper, satin ribbon, and a complimentary handwritten note card.
-                  </p>
+
+                  <div className="mt-4 space-y-3 text-[13.5px] leading-[1.82] text-[#5C3A45] sm:text-[14px]">
+                    <p>
+                      <strong className="font-semibold text-[#3C0B1C]">SUNFLORA</strong> began in{' '}
+                      <strong>
+                        {activeCity.name}, {activeCity.state}
+                      </strong>{' '}
+                      as a quiet rebellion against rushed, cellophane-wrapped bouquets pulled from cold storage. We believe flowers deserve unhurried mornings, breathable linen, and the warmth of the exact words you wanted to say.
+                    </p>
+                    <p>
+                      Each dawn at 5:00 AM, our florists work alongside local Braj growers to select crisp garden roses, golden sunflowers, sacred pink lotus, peonies, oriental lilies, and meadow chamomile. Every stem is trimmed diagonally, conditioned in cool water, draped in cotton-linen paper, tied with satin ribbon, and sent out with a complimentary handwritten card.
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#F0E6DF] pt-4 text-[11.5px] text-[#6B4350]">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[#450D20]">
+                      <Feather className="h-3.5 w-3.5 text-[#8C1D40]" />
+                      Born in Braj · Crafted to linger past the occasion
+                    </span>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 text-center">
+                {/* 4 Signature Standards Strip */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
-                    { icon: Sun, title: '5 AM Cut', note: 'Hydrated daily' },
-                    { icon: Flower2, title: 'Linen Wrap', note: '100% plastic-free' },
-                    { icon: Heart, title: 'Free Card', note: 'Handwritten note' },
-                  ].map((p) => {
-                    const Icon = p.icon;
+                    { icon: Sun, metric: '5:00 AM', title: 'Dawn Cut', note: 'Conditioned before sunrise' },
+                    { icon: Leaf, metric: '100%', title: 'Plastic-Free', note: 'Cotton-linen & kraft wraps' },
+                    { icon: Heart, metric: '₹0', title: 'Cotton Card', note: 'Handwritten note included' },
+                    { icon: Droplets, metric: '7–10 Days', title: 'Freshness', note: 'Hydrated upright dispatch' },
+                  ].map((item, idx) => {
+                    const Icon = item.icon;
                     return (
-                      <div
-                        key={p.title}
-                        className="rounded-2xl border border-[#C89D7C]/35 bg-white p-4 shadow-xs"
+                      <motion.div
+                        key={item.title}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.32, delay: 0.08 + idx * 0.05, ease: MODAL_EASE }}
+                        whileHover={{ y: -3 }}
+                        className="rounded-2xl border border-[#C89D7C]/35 bg-white p-4 text-center shadow-xs transition-colors hover:border-[#8C1D40]/45"
                       >
-                        <Icon className="mx-auto h-4.5 w-4.5 text-[#8C1D40]" />
-                        <p className="mt-2 text-xs font-semibold text-[#2A1019]">{p.title}</p>
-                        <p className="text-[10.5px] text-[#6B4350]">{p.note}</p>
-                      </div>
+                        <span className="mx-auto inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#F6E9ED] text-[#6E1734]">
+                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                        </span>
+                        <p className="font-editorial mt-2.5 text-[22px] leading-none text-[#2A1019] tabular-nums">
+                          {item.metric}
+                        </p>
+                        <p className="mt-1.5 text-[11px] font-semibold tracking-[0.06em] text-[#450D20] uppercase">
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 text-[10.5px] leading-snug text-[#7A5461]">
+                          {item.note}
+                        </p>
+                      </motion.div>
                     );
                   })}
+                </div>
+
+                {/* 3-Chapter Visual Craft Journey */}
+                <div>
+                  <div className="mb-3.5 flex items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-semibold tracking-[0.22em] text-[#9E6B4F] uppercase">
+                        From Stem to Doorstep
+                      </p>
+                      <h3 className="font-editorial mt-0.5 text-[22px] text-[#2A1019]">
+                        Three quiet chapters of every bouquet
+                      </h3>
+                    </div>
+                    <span className="hidden text-[11px] text-[#7A5461] sm:inline">
+                      Atelier Process
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    {[
+                      {
+                        step: '01',
+                        title: 'Dawn Harvest',
+                        image: '/src/assets/images/sunflora_editorial_hero_1798115308305.jpg',
+                        alt: 'Freshly harvested roses, sunflowers, lilies, and chamomile in natural linen',
+                        desc: 'Crisp stems sourced each morning from trusted Braj partner growers and inspected petal by petal.',
+                      },
+                      {
+                        step: '02',
+                        title: 'Linen & Satin Craft',
+                        image: '/src/assets/images/sunflora_tying_bouquet_1798115306927.jpg',
+                        alt: 'Florist hands tying satin ribbon around a bespoke SUNFLORA bouquet',
+                        desc: 'Spiralled by hand and draped in breathable cotton-linen or pleated Korean tissue with satin ribbon.',
+                      },
+                      {
+                        step: '03',
+                        title: 'Handwritten Dispatch',
+                        image: '/src/assets/images/sunflora_delivery_prep_1798115304839.jpg',
+                        alt: 'SUNFLORA bouquet prepared beside ivory gift box and cotton note card',
+                        desc: 'Finished with a textured cotton card in your own words and carried upright in hydration sleeves.',
+                      },
+                    ].map((chapter, idx) => (
+                      <motion.figure
+                        key={chapter.step}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.34, delay: 0.14 + idx * 0.06, ease: MODAL_EASE }}
+                        className="group overflow-hidden rounded-2xl border border-[#C89D7C]/35 bg-white shadow-xs transition-all hover:border-[#8C1D40]/40 hover:shadow-md"
+                      >
+                        <div className="relative aspect-[4/3] overflow-hidden bg-[#F3EAE3]">
+                          <img
+                            src={chapter.image}
+                            alt={chapter.alt}
+                            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                          <span className="absolute top-2.5 left-2.5 rounded-full bg-[#1E040C]/78 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-[#F6D68B] backdrop-blur-xs">
+                            {chapter.step}
+                          </span>
+                        </div>
+                        <figcaption className="p-3.5">
+                          <h4 className="font-editorial text-[18px] leading-snug text-[#2A1019]">
+                            {chapter.title}
+                          </h4>
+                          <p className="mt-1 text-[11.5px] leading-relaxed text-[#6B4350]">
+                            {chapter.desc}
+                          </p>
+                        </figcaption>
+                      </motion.figure>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Velvet Wine Standards Contrast Card */}
+                <div className="overflow-hidden rounded-[22px] border border-[#C89D7C]/40 bg-gradient-to-br from-[#24050F] via-[#450D20] to-[#5E142D] p-5 text-white shadow-[0_22px_50px_-28px_rgba(36,5,15,0.85)] sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 pb-3.5">
+                    <div>
+                      <p className="text-[10px] font-semibold tracking-[0.22em] text-[#E9CEB7] uppercase">
+                        The Sunflora Standard
+                      </p>
+                      <h3 className="font-editorial mt-0.5 text-[22px] font-normal text-white">
+                        Why our bouquets feel different
+                      </h3>
+                    </div>
+                    <Flower2 className="h-5 w-5 text-[#F6D68B]/85" strokeWidth={1.6} />
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                      <p className="text-[10px] font-semibold tracking-[0.18em] text-[#E8A5B8] uppercase">
+                        What We Refuse
+                      </p>
+                      <ul className="mt-2.5 space-y-2 text-[12px] text-white/75">
+                        {[
+                          'Loud crinkly cellophane & single-use plastic wraps',
+                          'Stale leftover stems pulled from days-old coolers',
+                          'Impersonal printed slips instead of real stationery',
+                        ].map((line) => (
+                          <li key={line} className="flex items-start gap-2">
+                            <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] text-[#E8A5B8]">
+                              ×
+                            </span>
+                            <span>{line}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#F6D68B]/30 bg-white/10 p-4">
+                      <p className="text-[10px] font-semibold tracking-[0.18em] text-[#F6D68B] uppercase">
+                        What We Promise
+                      </p>
+                      <ul className="mt-2.5 space-y-2 text-[12px] text-white/95">
+                        {[
+                          'Breathable cotton-linen wraps & soft satin ribbons',
+                          'Morning-cut blooms conditioned daily at 5:00 AM',
+                          'Complimentary handwritten cotton card on every order',
+                        ].map((line) => (
+                          <li key={line} className="flex items-start gap-2">
+                            <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#F6D68B]/25 text-[#F6D68B]">
+                              <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                            </span>
+                            <span>{line}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Closing Studio Signature & Quick Actions */}
+                <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#C89D7C]/35 bg-white px-5 py-4 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="font-editorial text-[19px] text-[#2A1019]">
+                      SUNFLORA Atelier · {activeCity.name}
+                    </p>
+                    <p className="text-[11.5px] text-[#6B4350]">
+                      {activeCity.supportEmail} · {activeCity.supportHours}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onChangeTab('policies')}
+                      className="rounded-full border border-[#C89D7C]/55 bg-[#FBF6F3] px-4 py-2 text-[11px] font-semibold tracking-[0.08em] text-[#450D20] uppercase transition-colors hover:border-[#450D20]"
+                    >
+                      View Policies
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeTab('contact')}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734] px-4.5 py-2 text-[11px] font-semibold tracking-[0.08em] text-white uppercase shadow-sm transition-transform hover:-translate-y-0.5 hover:brightness-110"
+                    >
+                      <span>Talk to Our Studio</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               </motion.div>
             )}
@@ -916,12 +1137,16 @@ export function InfoPoliciesModal({
                     title: 'Freshness Guarantee',
                     body: 'If your bouquet arrives damaged or visibly wilted, write to us within 4 hours of delivery with a quick photo and our studio team will arrange a fresh replacement.',
                   },
-                ].map((pol) => {
+                ].map((pol, idx) => {
                   const Icon = pol.icon;
                   return (
-                    <div
+                    <motion.div
                       key={pol.title}
-                      className="rounded-2xl border border-[#C89D7C]/35 bg-white p-5 shadow-xs"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.28, delay: idx * 0.04, ease: MODAL_EASE }}
+                      whileHover={{ y: -2 }}
+                      className="rounded-2xl border border-[#C89D7C]/35 bg-white p-5 shadow-xs transition-colors hover:border-[#8C1D40]/40"
                     >
                       <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#F6E9ED] text-[#6E1734]">
                         <Icon className="h-4 w-4" strokeWidth={1.7} />
@@ -932,7 +1157,7 @@ export function InfoPoliciesModal({
                       <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#6B4350]">
                         {pol.body}
                       </p>
-                    </div>
+                    </motion.div>
                   );
                 })}
               </motion.div>

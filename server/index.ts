@@ -20,13 +20,19 @@ import {
   type AuthenticatedRequest,
 } from './auth.js';
 import {
+  closeDb,
+  getStorageStatus,
+  initDb,
   readDb,
   writeDb,
   type OrderStatus,
   type PaymentMethod,
+  type StoredNotification,
   type StoredOrder,
+  type StoredPayment,
   type SunfloraDatabase,
 } from './db.js';
+import { buildPaymentFromOrder, resolveUserRole } from './seedData.js';
 
 function getEffectiveProducts(db: SunfloraDatabase) {
   return STORE_PRODUCTS.map((p) => {
@@ -83,6 +89,119 @@ function stageIndexToStatus(stageIndex: number, cancelled?: boolean): OrderStatu
   if (stageIndex >= 3) return 'preparing';
   if (stageIndex >= 1) return 'confirmed';
   return 'placed';
+}
+
+function recordNotification(
+  db: SunfloraDatabase,
+  input: Omit<StoredNotification, 'notificationId' | 'read' | 'createdAt'>
+): void {
+  const notif: StoredNotification = {
+    ...input,
+    notificationId: `NTF-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+    read: false,
+    createdAt: new Date().toISOString(),
+  };
+  db.notifications = [notif, ...(db.notifications ?? [])].slice(0, 500);
+}
+
+function upsertPayment(
+  db: SunfloraDatabase,
+  order: StoredOrder,
+  extra: Partial<StoredPayment> = {}
+): void {
+  const now = new Date().toISOString();
+  const idx = db.payments.findIndex((p) => p.orderId === order.orderId);
+  if (idx >= 0) {
+    db.payments[idx] = {
+      ...db.payments[idx],
+      status: order.paymentStatus,
+      amount: order.total,
+      method: order.paymentMethod,
+      provider: order.paymentProvider,
+      razorpayOrderId: order.razorpayOrderId ?? db.payments[idx].razorpayOrderId,
+      razorpayPaymentId: order.razorpayPaymentId ?? db.payments[idx].razorpayPaymentId,
+      failureReason: order.failureReason ?? db.payments[idx].failureReason,
+      paidAt: order.paidAt ?? db.payments[idx].paidAt,
+      ...extra,
+      updatedAt: now,
+    };
+  } else {
+    db.payments = [
+      { ...buildPaymentFromOrder(order, order.userId), ...extra, updatedAt: now },
+      ...db.payments,
+    ].slice(0, 1000);
+  }
+}
+
+function adjustInventoryForOrder(
+  db: SunfloraDatabase,
+  order: StoredOrder,
+  mode: 'deduct' | 'restore'
+): void {
+  const now = new Date().toISOString();
+  for (const item of order.items) {
+    const inv = db.inventory[item.productId];
+    if (!inv) continue;
+    const delta = mode === 'deduct' ? -item.quantity : item.quantity;
+    const nextQty = Math.max(0, inv.stockQty + delta);
+    inv.stockQty = nextQty;
+    inv.inStock = nextQty > 0;
+    inv.updatedAt = now;
+    inv.history = [
+      { delta, reason: mode === 'deduct' ? 'order_confirmed' : 'order_cancelled', orderId: order.orderId, at: now },
+      ...(inv.history ?? []),
+    ].slice(0, 50);
+  }
+}
+
+function findMatchingDeliverySlot(db: SunfloraDatabase, pincode: string, deliverySlotLabel: string) {
+  const normalized = deliverySlotLabel.trim().toLowerCase();
+  return (
+    db.deliverySlots.find(
+      (s) =>
+        s.pincode === pincode &&
+        (s.timeWindow.toLowerCase() === normalized ||
+          normalized.includes(s.label.toLowerCase()) ||
+          s.slotId.toLowerCase() === normalized)
+    ) ?? null
+  );
+}
+
+function adjustSlotBooking(
+  db: SunfloraDatabase,
+  pincode: string,
+  deliverySlotLabel: string,
+  delta: number
+): string | undefined {
+  const slot = findMatchingDeliverySlot(db, pincode, deliverySlotLabel);
+  if (!slot) return undefined;
+  slot.bookedCount = Math.max(0, slot.bookedCount + delta);
+  slot.updatedAt = new Date().toISOString();
+  return slot.slotId;
+}
+
+/**
+ * Authorization middleware matching the architecture diagram:
+ * Clerk Auth -> Express API -> Authorization Middleware -> Business Logic.
+ * Enforced strictly when ENFORCE_ADMIN_AUTH=true; passthrough in local preview dev.
+ */
+function requireAdminAccess(req: AuthenticatedRequest, res: express.Response, next: express.NextFunction) {
+  if (process.env.ENFORCE_ADMIN_AUTH !== 'true') {
+    next();
+    return;
+  }
+  void requireAuth(req, res, () => {
+    const db = readDb();
+    const uid = req.authUserId || '';
+    const profile = db.profiles[uid];
+    const role = profile?.role || resolveUserRole(uid, req.authEmail);
+    req.authRole = role;
+    if (role !== 'admin' && role !== 'manager') {
+      res.status(403).json({ ok: false, error: 'Admin or manager access required.' });
+      return;
+    }
+    next();
+  });
 }
 
 interface RawBodyRequest extends Request {
@@ -162,6 +281,7 @@ app.get('/api/health', (_req, res) => {
     geminiConfigured: Boolean(
       process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
     ),
+    storage: getStorageStatus(),
     timestamp: new Date().toISOString(),
   });
 });
@@ -914,19 +1034,39 @@ function computeVerifiedOrderTotals(
     return { ok: false as const, error: `Product "${item.name}" is no longer available.` };
   }
 
+  // Validate stock from the `inventory` collection for catalog products
+  for (const item of verifiedItems) {
+    const inv = db.inventory[item.productId];
+    if (inv && (!inv.inStock || inv.stockQty < item.quantity)) {
+      return {
+        ok: false as const,
+        error: `"${item.name}" currently has only ${inv.stockQty} left in stock.`,
+      };
+    }
+  }
+
+  // Validate coupon against the `coupons` collection
   const normalizedCoupon = (rawCoupon || '').trim().toUpperCase();
   let discount = 0;
   let appliedCoupon: string | undefined;
   let couponMessage: string | undefined;
-  if (normalizedCoupon === 'SUNFLORA10') {
-    discount = Math.round(subtotal * 0.1);
-    appliedCoupon = 'SUNFLORA10';
-    couponMessage = 'SUNFLORA10 applied — 10% saved.';
-  } else if (normalizedCoupon.length > 0) {
-    couponMessage = `Promo code "${normalizedCoupon}" is invalid.`;
+  if (normalizedCoupon.length > 0) {
+    const coupon = db.coupons.find((c) => c.code.toUpperCase() === normalizedCoupon);
+    const expired = coupon?.expiresAt ? new Date(coupon.expiresAt).getTime() < Date.now() : false;
+    if (!coupon || !coupon.active || expired) {
+      couponMessage = `Promo code "${normalizedCoupon}" is invalid or expired.`;
+    } else if (subtotal < coupon.minOrder) {
+      couponMessage = `${coupon.code} requires a minimum bag total of ₹${coupon.minOrder}.`;
+    } else {
+      const rawDiscount =
+        coupon.type === 'percent' ? Math.round((subtotal * coupon.value) / 100) : coupon.value;
+      discount = Math.min(rawDiscount, coupon.maxDiscount > 0 ? coupon.maxDiscount : rawDiscount);
+      appliedCoupon = coupon.code;
+      couponMessage = `${coupon.code} applied — ₹${discount} saved.`;
+    }
   }
 
-  const freeAbove = pinMatch.zone.freeAbove;
+  const freeAbove = pinMatch.zone.freeAbove || db.storeSettings.freeDeliveryAbove;
   const deliveryFee = subtotal >= freeAbove ? 0 : pinMatch.zone.deliveryFee;
   const total = Math.max(0, subtotal - discount + deliveryFee);
 
@@ -1042,6 +1182,15 @@ app.post('/api/orders/cod', optionalAuth, (req: AuthenticatedRequest, res) => {
     return;
   }
 
+  const matchingSlot = findMatchingDeliverySlot(db, quote.pinMatch.zone.pincode, parsed.data.deliverySlot);
+  if (matchingSlot && (!matchingSlot.active || matchingSlot.bookedCount >= matchingSlot.maxCapacity)) {
+    res.status(400).json({
+      ok: false,
+      error: `The "${matchingSlot.timeWindow}" slot for ${quote.pinMatch.zone.pincode} is full. Please choose another window.`,
+    });
+    return;
+  }
+
   const userKey = req.authUserId ?? 'guest';
   const orderId = generateOrderId();
   const area = quote.pinMatch.zone.area.split('/')[0].trim();
@@ -1054,6 +1203,7 @@ app.post('/api/orders/cod', optionalAuth, (req: AuthenticatedRequest, res) => {
     area,
     deliveryDate: parsed.data.deliveryDate,
     deliverySlot: parsed.data.deliverySlot,
+    deliverySlotId: matchingSlot?.slotId,
     recipientName: parsed.data.recipientName || parsed.data.shippingAddress.fullName,
     customerPhone: parsed.data.shippingAddress.phone,
     customerEmail: parsed.data.shippingAddress.email || req.authEmail || '',
@@ -1085,6 +1235,24 @@ app.post('/api/orders/cod', optionalAuth, (req: AuthenticatedRequest, res) => {
   };
 
   db.orders[userKey] = [order, ...(db.orders[userKey] ?? [])].slice(0, 100);
+  upsertPayment(db, order);
+  adjustInventoryForOrder(db, order, 'deduct');
+  adjustSlotBooking(db, order.pincode, order.deliverySlot, 1);
+  if (quote.appliedCoupon) {
+    const c = db.coupons.find((x) => x.code === quote.appliedCoupon);
+    if (c) {
+      c.usedCount += 1;
+      c.updatedAt = new Date().toISOString();
+    }
+  }
+  recordNotification(db, {
+    userId: req.authUserId,
+    orderId,
+    type: 'order_placed',
+    channel: 'in_app',
+    title: `Order ${orderId} confirmed (COD)`,
+    message: `Your bouquet for ${order.area}, ${order.city} (${order.deliverySlot}) is scheduled. Total payable on delivery: ₹${order.total}.`,
+  });
   writeDb(db);
   res.status(201).json({ ok: true, order });
 });
@@ -1215,6 +1383,7 @@ app.post('/api/payments/razorpay/create-order', optionalAuth, async (req: Authen
   };
 
   db.orders[userKey] = [order, ...(db.orders[userKey] ?? [])].slice(0, 100);
+  upsertPayment(db, order);
   writeDb(db);
 
   res.status(201).json({
@@ -1266,16 +1435,27 @@ app.post('/api/payments/razorpay/verify', optionalAuth, (req: AuthenticatedReque
     .digest('hex');
 
   if (!timingSafeHexEqual(expected, parsed.data.razorpay_signature)) {
-    db.orders[match.userKey][match.index] = {
+    const failedOrder: StoredOrder = {
       ...match.order,
       paymentStatus: 'failed',
       failureReason: 'Invalid cryptographic payment signature.',
     };
+    db.orders[match.userKey][match.index] = failedOrder;
+    upsertPayment(db, failedOrder);
+    recordNotification(db, {
+      userId: failedOrder.userId,
+      orderId: failedOrder.orderId,
+      type: 'payment_failed',
+      channel: 'in_app',
+      title: `Payment verification failed`,
+      message: `Order ${failedOrder.orderId} could not be verified. Please retry payment or switch to Cash on Delivery.`,
+    });
     writeDb(db);
     res.status(400).json({ ok: false, error: 'Payment signature verification failed.' });
     return;
   }
 
+  const wasAlreadyPaid = match.order.paymentStatus === 'paid';
   const verifiedOrder: StoredOrder = {
     ...match.order,
     paymentStatus: 'paid',
@@ -1285,6 +1465,26 @@ app.post('/api/payments/razorpay/verify', optionalAuth, (req: AuthenticatedReque
     stageIndex: Math.max(match.order.stageIndex, 2),
   };
   db.orders[match.userKey][match.index] = verifiedOrder;
+  upsertPayment(db, verifiedOrder);
+  if (!wasAlreadyPaid) {
+    adjustInventoryForOrder(db, verifiedOrder, 'deduct');
+    adjustSlotBooking(db, verifiedOrder.pincode, verifiedOrder.deliverySlot, 1);
+    if (verifiedOrder.couponCode) {
+      const c = db.coupons.find((x) => x.code === verifiedOrder.couponCode);
+      if (c) {
+        c.usedCount += 1;
+        c.updatedAt = new Date().toISOString();
+      }
+    }
+    recordNotification(db, {
+      userId: verifiedOrder.userId,
+      orderId: verifiedOrder.orderId,
+      type: 'payment_confirmed',
+      channel: 'in_app',
+      title: `Payment confirmed for ${verifiedOrder.orderId}`,
+      message: `₹${verifiedOrder.total} received via ${verifiedOrder.paymentMethod.toUpperCase()}. Our florists are preparing your arrangement.`,
+    });
+  }
   writeDb(db);
 
   res.json({ ok: true, verified: true, order: verifiedOrder });
@@ -1303,13 +1503,25 @@ app.post('/api/payments/razorpay/fail', optionalAuth, (req: AuthenticatedRequest
     res.status(404).json({ ok: false, error: 'Order not found.' });
     return;
   }
-  db.orders[match.userKey][match.index] = {
+  const updatedFail: StoredOrder = {
     ...match.order,
     paymentStatus: match.order.paymentStatus === 'paid' ? 'paid' : 'failed',
     failureReason: reason,
   };
+  db.orders[match.userKey][match.index] = updatedFail;
+  upsertPayment(db, updatedFail);
+  if (updatedFail.paymentStatus === 'failed') {
+    recordNotification(db, {
+      userId: updatedFail.userId,
+      orderId: updatedFail.orderId,
+      type: 'payment_failed',
+      channel: 'in_app',
+      title: `Payment failed for ${updatedFail.orderId}`,
+      message: reason,
+    });
+  }
   writeDb(db);
-  res.json({ ok: true, order: db.orders[match.userKey][match.index] });
+  res.json({ ok: true, order: updatedFail });
 });
 
 app.get('/api/orders/:orderId/invoice', (req, res) => {
@@ -1372,12 +1584,65 @@ app.patch('/api/orders/:orderId/status', (req, res) => {
     orderStatus: stageIndexToStatus(stageIndex, false),
   };
   db.orders[match.userKey][match.index] = updated;
+  recordNotification(db, {
+    userId: updated.userId,
+    orderId: updated.orderId,
+    type: 'stage_update',
+    channel: 'in_app',
+    title: `Order ${updated.orderId}: ${ORDER_STAGES[stageIndex] ?? updated.orderStatus}`,
+    message: `Your bouquet for ${updated.area}, ${updated.city} moved to "${ORDER_STAGES[stageIndex] ?? updated.orderStatus}".`,
+  });
   writeDb(db);
   res.json({ ok: true, order: updated });
 });
 
+// ── New sunflora_db Collection APIs ──────────────────────────────────
+app.get('/api/inventory', (_req, res) => {
+  const db = readDb();
+  res.json({ ok: true, inventory: Object.values(db.inventory) });
+});
+
+app.get('/api/coupons', (_req, res) => {
+  const db = readDb();
+  res.json({ ok: true, coupons: db.coupons.filter((c) => c.active) });
+});
+
+app.get('/api/delivery-slots', (req, res) => {
+  const db = readDb();
+  const pincode = String(req.query.pincode || '').replace(/\D/g, '');
+  const slots = pincode
+    ? db.deliverySlots.filter((s) => s.pincode === pincode)
+    : db.deliverySlots;
+  res.json({ ok: true, slots });
+});
+
+app.get('/api/payments', requireAuth, (req: AuthenticatedRequest, res) => {
+  const db = readDb();
+  const uid = req.authUserId!;
+  res.json({ ok: true, payments: db.payments.filter((p) => p.userId === uid) });
+});
+
+app.get('/api/notifications', requireAuth, (req: AuthenticatedRequest, res) => {
+  const db = readDb();
+  const uid = req.authUserId!;
+  const items = db.notifications.filter((n) => !n.userId || n.userId === uid);
+  res.json({ ok: true, notifications: items });
+});
+
+app.post('/api/notifications/:id/read', requireAuth, (req: AuthenticatedRequest, res) => {
+  const db = readDb();
+  const idx = db.notifications.findIndex((n) => n.notificationId === req.params.id);
+  if (idx < 0) {
+    res.status(404).json({ ok: false, error: 'Notification not found.' });
+    return;
+  }
+  db.notifications[idx] = { ...db.notifications[idx], read: true };
+  writeDb(db);
+  res.json({ ok: true, notification: db.notifications[idx] });
+});
+
 // ── Server-Backed Studio Admin Console APIs ──────────────────────────
-app.get('/api/admin/overview', (_req, res) => {
+app.get('/api/admin/overview', requireAdminAccess, (_req, res) => {
   const db = readDb();
   const products = getEffectiveProducts(db);
   const cities = getEffectiveCities(db);
@@ -1405,7 +1670,80 @@ app.get('/api/admin/overview', (_req, res) => {
     cities,
     orders: allOrders.slice(0, 100),
     contacts: db.contacts.slice(0, 50),
+    payments: db.payments.slice(0, 100),
+    coupons: db.coupons,
+    deliverySlots: db.deliverySlots,
+    inventory: Object.values(db.inventory),
+    users: Object.values(db.profiles),
+    notifications: db.notifications.slice(0, 50),
+    storage: getStorageStatus(),
   });
+});
+
+app.get('/api/admin/users', requireAdminAccess, (_req, res) => {
+  const db = readDb();
+  res.json({ ok: true, users: Object.values(db.profiles) });
+});
+
+app.get('/api/admin/payments', requireAdminAccess, (_req, res) => {
+  const db = readDb();
+  res.json({ ok: true, payments: db.payments });
+});
+
+const inventoryPatchSchema = z.object({
+  stockQty: z.number().int().min(0).max(10000),
+  reason: z.string().trim().max(80).optional().default('admin_restock'),
+});
+
+app.patch('/api/admin/inventory/:productId', requireAdminAccess, (req, res) => {
+  const parsed = inventoryPatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid stock quantity.' });
+    return;
+  }
+  const db = readDb();
+  const inv = db.inventory[req.params.productId];
+  if (!inv) {
+    res.status(404).json({ ok: false, error: 'Inventory record not found.' });
+    return;
+  }
+  const now = new Date().toISOString();
+  const delta = parsed.data.stockQty - inv.stockQty;
+  inv.stockQty = parsed.data.stockQty;
+  inv.inStock = parsed.data.stockQty > 0;
+  if (delta > 0) inv.lastRestockedAt = now;
+  inv.updatedAt = now;
+  inv.history = [{ delta, reason: parsed.data.reason, at: now }, ...(inv.history ?? [])].slice(0, 50);
+  writeDb(db);
+  res.json({ ok: true, item: inv });
+});
+
+const couponUpsertSchema = z.object({
+  code: z.string().trim().min(3).max(24).transform((s) => s.toUpperCase()),
+  type: z.enum(['percent', 'flat']),
+  value: z.number().min(1).max(10000),
+  minOrder: z.number().min(0).max(100000).optional().default(0),
+  maxDiscount: z.number().min(0).max(50000).optional().default(500),
+  active: z.boolean().optional().default(true),
+  description: z.string().trim().max(160).optional().default('Studio promo code'),
+});
+
+app.post('/api/admin/coupons', requireAdminAccess, (req, res) => {
+  const parsed = couponUpsertSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid coupon.' });
+    return;
+  }
+  const db = readDb();
+  const now = new Date().toISOString();
+  const idx = db.coupons.findIndex((c) => c.code === parsed.data.code);
+  if (idx >= 0) {
+    db.coupons[idx] = { ...db.coupons[idx], ...parsed.data, updatedAt: now };
+  } else {
+    db.coupons.push({ ...parsed.data, usedCount: 0, createdAt: now, updatedAt: now });
+  }
+  writeDb(db);
+  res.json({ ok: true, coupons: db.coupons });
 });
 
 const adminProductPatchSchema = z.object({
@@ -1416,7 +1754,7 @@ const adminProductPatchSchema = z.object({
   isSeasonal: z.boolean().optional(),
 });
 
-app.patch('/api/admin/products/:id', (req, res) => {
+app.patch('/api/admin/products/:id', requireAdminAccess, (req, res) => {
   const parsed = adminProductPatchSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid product patch.' });
@@ -1431,12 +1769,21 @@ app.patch('/api/admin/products/:id', (req, res) => {
     ...(db.catalogOverrides[req.params.id] ?? {}),
     ...parsed.data,
   };
+  const prodDoc = db.products.find((p) => p.id === req.params.id);
+  if (prodDoc) {
+    if (parsed.data.price !== undefined) prodDoc.price = parsed.data.price;
+    if (parsed.data.mrp !== undefined) prodDoc.mrp = parsed.data.mrp;
+    if (parsed.data.available !== undefined) prodDoc.available = parsed.data.available;
+    if (parsed.data.sameDayEligible !== undefined) prodDoc.sameDayEligible = parsed.data.sameDayEligible;
+    if (parsed.data.isSeasonal !== undefined) prodDoc.isSeasonal = parsed.data.isSeasonal;
+    prodDoc.updatedAt = new Date().toISOString();
+  }
   writeDb(db);
   const updated = getEffectiveProducts(db).find((p) => p.id === req.params.id);
   res.json({ ok: true, product: updated });
 });
 
-app.patch('/api/admin/zones/:pincode', (req, res) => {
+app.patch('/api/admin/zones/:pincode', requireAdminAccess, (req, res) => {
   const pin = String(req.params.pincode || '').replace(/\D/g, '');
   const baseCity = CITY_REGISTRY[0];
   const baseZone = baseCity.deliveryZones.find((z) => z.pincode === pin);
@@ -1458,7 +1805,7 @@ app.patch('/api/admin/zones/:pincode', (req, res) => {
   res.json({ ok: true, pincode: pin, sameDay: nextSameDay, cities: getEffectiveCities(db) });
 });
 
-app.patch('/api/admin/announcement', (req, res) => {
+app.patch('/api/admin/announcement', requireAdminAccess, (req, res) => {
   const text = String(req.body?.text || '').trim().slice(0, 200);
   if (!text) {
     res.status(400).json({ ok: false, error: 'Announcement text cannot be empty.' });
@@ -1466,11 +1813,17 @@ app.patch('/api/admin/announcement', (req, res) => {
   }
   const db = readDb();
   db.announcementOverride = text;
+  recordNotification(db, {
+    type: 'announcement',
+    channel: 'in_app',
+    title: 'Studio Announcement',
+    message: text,
+  });
   writeDb(db);
   res.json({ ok: true, text, cities: getEffectiveCities(db) });
 });
 
-app.post('/api/admin/reset', (_req, res) => {
+app.post('/api/admin/reset', requireAdminAccess, (_req, res) => {
   const db = readDb();
   db.catalogOverrides = {};
   db.zoneOverrides = {};
@@ -1521,7 +1874,8 @@ app.post('/api/payments/razorpay/webhook', (req: RawBodyRequest, res) => {
       const idx = list.findIndex((o) => o.razorpayOrderId === rzpOrderId);
       if (idx < 0) continue;
       if (event.event === 'payment.captured' || event.event === 'order.paid') {
-        db.orders[userKey][idx] = {
+        const wasPaid = list[idx].paymentStatus === 'paid';
+        const paidOrder: StoredOrder = {
           ...list[idx],
           paymentStatus: 'paid',
           orderStatus: 'confirmed',
@@ -1529,19 +1883,60 @@ app.post('/api/payments/razorpay/webhook', (req: RawBodyRequest, res) => {
           paidAt: list[idx].paidAt || new Date().toISOString(),
           stageIndex: Math.max(list[idx].stageIndex, 2),
         };
+        db.orders[userKey][idx] = paidOrder;
+        upsertPayment(db, paidOrder, { webhookVerified: true });
+        if (!wasPaid) {
+          adjustInventoryForOrder(db, paidOrder, 'deduct');
+          adjustSlotBooking(db, paidOrder.pincode, paidOrder.deliverySlot, 1);
+          if (paidOrder.couponCode) {
+            const c = db.coupons.find((x) => x.code === paidOrder.couponCode);
+            if (c) {
+              c.usedCount += 1;
+              c.updatedAt = new Date().toISOString();
+            }
+          }
+          recordNotification(db, {
+            userId: paidOrder.userId,
+            orderId: paidOrder.orderId,
+            type: 'payment_confirmed',
+            channel: 'in_app',
+            title: `Webhook verified payment for ${paidOrder.orderId}`,
+            message: `₹${paidOrder.total} captured via Razorpay webhook.`,
+          });
+        }
         changed = true;
       } else if (event.event === 'payment.failed') {
-        db.orders[userKey][idx] = {
+        const failedOrder: StoredOrder = {
           ...list[idx],
           paymentStatus: 'failed',
           failureReason: event.payload?.payment?.entity?.error_description || 'Payment failed.',
         };
+        db.orders[userKey][idx] = failedOrder;
+        upsertPayment(db, failedOrder, { webhookVerified: true });
+        recordNotification(db, {
+          userId: failedOrder.userId,
+          orderId: failedOrder.orderId,
+          type: 'payment_failed',
+          channel: 'in_app',
+          title: `Payment failed for ${failedOrder.orderId}`,
+          message: failedOrder.failureReason || 'Payment failed.',
+        });
         changed = true;
       } else if (event.event === 'refund.processed') {
-        db.orders[userKey][idx] = {
+        const refundedOrder: StoredOrder = {
           ...list[idx],
           paymentStatus: 'refunded',
         };
+        db.orders[userKey][idx] = refundedOrder;
+        upsertPayment(db, refundedOrder, { webhookVerified: true });
+        recordNotification(db, {
+          userId: refundedOrder.userId,
+          orderId: refundedOrder.orderId,
+          type: 'stage_update',
+          channel: 'in_app',
+          title: `Refund processed for ${refundedOrder.orderId}`,
+          message: `₹${refundedOrder.total} refund has been processed by Razorpay.`,
+        });
         changed = true;
       }
     }
@@ -1609,13 +2004,30 @@ app.post('/api/orders/:orderId/cancel', requireAuth, (req: AuthenticatedRequest,
     return;
   }
   const prev = list[idx];
-  list[idx] = {
+  const cancelledOrder: StoredOrder = {
     ...prev,
     cancelled: true,
     orderStatus: 'cancelled',
     paymentStatus: prev.paymentStatus === 'paid' ? 'refunded' : prev.paymentStatus === 'pending' ? 'failed' : prev.paymentStatus,
   };
+  list[idx] = cancelledOrder;
   db.orders[userId] = list;
+  upsertPayment(db, cancelledOrder);
+  if (!prev.cancelled && prev.stageIndex >= 1) {
+    adjustInventoryForOrder(db, cancelledOrder, 'restore');
+    adjustSlotBooking(db, cancelledOrder.pincode, cancelledOrder.deliverySlot, -1);
+  }
+  recordNotification(db, {
+    userId,
+    orderId: cancelledOrder.orderId,
+    type: 'order_cancelled',
+    channel: 'in_app',
+    title: `Order ${cancelledOrder.orderId} cancelled`,
+    message:
+      cancelledOrder.paymentStatus === 'refunded'
+        ? `Your order was cancelled and a refund of ₹${cancelledOrder.total} has been triggered.`
+        : `Your order was cancelled and reserved stock has been restored.`,
+  });
   writeDb(db);
   res.json({ ok: true, order: list[idx], orders: list });
 });
@@ -1665,9 +2077,23 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ ok: false, error: 'API endpoint not found.' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  const rzp = getRazorpayKeys();
-  console.log(
-    `[sunflora-api] Running on http://localhost:${PORT} (clerk=${isClerkConfigured()}, secret=${isClerkBackendSecretConfigured()}, razorpay=${rzp.mode})`
-  );
-});
+async function startServer() {
+  const storage = await initDb();
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    const rzp = getRazorpayKeys();
+    console.log(
+      `[sunflora-api] Running on http://localhost:${PORT} (clerk=${isClerkConfigured()}, secret=${isClerkBackendSecretConfigured()}, razorpay=${rzp.mode}, db=${storage.mode}:${storage.dbName})`
+    );
+  });
+
+  const shutdown = (signal: string) => {
+    console.log(`[sunflora-api] ${signal} received, flushing database and closing...`);
+    server.close(() => {
+      void closeDb().finally(() => process.exit(0));
+    });
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+void startServer();
