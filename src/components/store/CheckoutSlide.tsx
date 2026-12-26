@@ -34,6 +34,8 @@ import {
 import {
   sunfloraApi,
   type CheckoutOrderPayload,
+  type CouponRecord,
+  type DeliverySlotRecord,
   type OrderQuoteResponse,
   type PaymentConfigResponse,
 } from '../../lib/api';
@@ -218,6 +220,8 @@ export function CheckoutSlide({
 
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(null);
   const [configLoading, setConfigLoading] = useState(false);
+  const [liveCoupons, setLiveCoupons] = useState<CouponRecord[]>([]);
+  const [liveSlots, setLiveSlots] = useState<DeliverySlotRecord[]>([]);
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('cod');
   const [submitting, setSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -267,6 +271,9 @@ export function CheckoutSlide({
         setSelectedMethod(res.data.razorpayConfigured ? 'upi' : 'cod');
       }
     });
+    void sunfloraApi.getCoupons().then((res) => {
+      if (res.ok && res.data?.coupons) setLiveCoupons(res.data.coupons);
+    });
   }, [
     open,
     activeCity.defaultPincode,
@@ -279,6 +286,14 @@ export function CheckoutSlide({
     savedAddresses,
     selectedPinZone?.pincode,
   ]);
+
+  useEffect(() => {
+    const cleanPin = pincode.replace(/\D/g, '');
+    if (!open || cleanPin.length !== 6) return;
+    void sunfloraApi.getDeliverySlots(cleanPin).then((res) => {
+      if (res.ok && res.data?.slots) setLiveSlots(res.data.slots);
+    });
+  }, [open, pincode]);
 
   useEffect(() => {
     if (!open) return;
@@ -912,12 +927,20 @@ export function CheckoutSlide({
                   <div className="grid grid-cols-3 gap-3">
                     {TIME_SLOTS.map((slot) => {
                       const active = deliverySlot === slot.id;
+                      const matched = liveSlots.find(
+                        (s) =>
+                          s.label.toLowerCase() === slot.title.toLowerCase() ||
+                          slot.id.toLowerCase().includes(s.label.toLowerCase())
+                      );
+                      const remaining = matched ? Math.max(0, matched.maxCapacity - matched.bookedCount) : null;
+                      const isFull = matched ? !matched.active || remaining === 0 : false;
                       return (
                         <button
                           key={slot.id}
                           type="button"
+                          disabled={isFull}
                           onClick={() => setDeliverySlot(slot.id)}
-                          className={`rounded-2xl border p-3.5 text-left transition-all ${
+                          className={`rounded-2xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-45 ${
                             active
                               ? 'border-[#450D20] bg-gradient-to-br from-[#2D0613] to-[#6E1734] text-white shadow-sm'
                               : 'border-[#C89D7C]/38 bg-white text-[#2A1019] hover:border-[#6E1734]'
@@ -927,6 +950,11 @@ export function CheckoutSlide({
                           <p className={`mt-0.5 text-[10.5px] tabular-nums ${active ? 'text-[#F6D68B]' : 'text-[#6B4350]'}`}>
                             {slot.range}
                           </p>
+                          {remaining !== null && (
+                            <p className={`mt-1 text-[9.5px] font-medium tabular-nums ${isFull ? 'text-[#8C1D40]' : active ? 'text-white/80' : 'text-[#22543D]'}`}>
+                              {isFull ? 'Slot full' : `${remaining} left`}
+                            </p>
+                          )}
                         </button>
                       );
                     })}
@@ -939,7 +967,7 @@ export function CheckoutSlide({
                       type="text"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                      placeholder="Promo code (SUNFLORA10)"
+                      placeholder="Promo code (e.g. SUNFLORA10)"
                       className="h-10 flex-1 rounded-full border border-[#C89D7C]/45 bg-[#FBF6F3] px-4 text-xs uppercase focus:border-[#450D20] focus:bg-white focus:outline-none"
                     />
                     <button
@@ -952,18 +980,33 @@ export function CheckoutSlide({
                     </button>
                   </div>
                   {!quote?.appliedCoupon && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCouponInput('SUNFLORA10');
-                        setAppliedCoupon('SUNFLORA10');
-                        void fetchServerQuote(pincode, 'SUNFLORA10');
-                      }}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E1734] hover:underline"
-                    >
-                      <Sparkles className="h-3 w-3 text-[#C89D7C]" />
-                      <span>Apply <strong>SUNFLORA10</strong> for 10% off your first order</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(liveCoupons.length > 0
+                        ? liveCoupons
+                        : [
+                            { code: 'SUNFLORA10', type: 'percent' as const, value: 10, minOrder: 0, maxDiscount: 500, active: true, description: '10% off first order', usedCount: 0 },
+                            { code: 'BRAJ100', type: 'flat' as const, value: 100, minOrder: 1199, maxDiscount: 100, active: true, description: '₹100 off above ₹1,199', usedCount: 0 },
+                          ]
+                      ).map((c) => (
+                        <button
+                          key={c.code}
+                          type="button"
+                          onClick={() => {
+                            setCouponInput(c.code);
+                            setAppliedCoupon(c.code);
+                            void fetchServerQuote(pincode, c.code);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#C89D7C]/45 bg-[#FBF6F3] px-3 py-1 text-[10.5px] font-medium text-[#6E1734] transition-colors hover:border-[#450D20] hover:bg-[#F6E9ED]"
+                        >
+                          <Sparkles className="h-3 w-3 text-[#C89D7C]" />
+                          <strong>{c.code}</strong>
+                          <span className="text-[#6B4350]">
+                            · {c.type === 'percent' ? `${c.value}% off` : `₹${c.value} off`}
+                            {c.minOrder > 0 ? ` (min ₹${c.minOrder})` : ''}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
                   )}
                   {quote?.couponMessage && (
                     <p className={`text-[11px] font-medium ${quote.appliedCoupon ? 'text-[#22543D]' : 'text-[#8C1D40]'}`}>

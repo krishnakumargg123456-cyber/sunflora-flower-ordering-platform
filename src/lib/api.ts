@@ -13,6 +13,109 @@ import type {
 
 const API_BASE = '/api';
 
+export interface StorageStatusInfo {
+  mode: 'mongodb-atlas' | 'local-json' | 'json-fallback';
+  mongoConfigured: boolean;
+  mongoConnected: boolean;
+  dbName: string;
+  lastSyncedAt: string | null;
+  migratedOrders: number;
+  collections: {
+    users: number;
+    products: number;
+    categories: number;
+    orders: number;
+    payments: number;
+    inventory: number;
+    addresses: number;
+    coupons: number;
+    reviews: number;
+    deliverySlots: number;
+    settings: number;
+    notifications: number;
+  };
+  error: string | null;
+}
+
+export interface InventoryItemRecord {
+  productId: string;
+  sku: string;
+  name: string;
+  stockQty: number;
+  reservedQty: number;
+  lowStockThreshold: number;
+  inStock: boolean;
+  lastRestockedAt: string;
+  updatedAt: string;
+}
+
+export interface CouponRecord {
+  code: string;
+  type: 'percent' | 'flat';
+  value: number;
+  minOrder: number;
+  maxDiscount: number;
+  active: boolean;
+  description: string;
+  usedCount: number;
+  expiresAt?: string | null;
+}
+
+export interface DeliverySlotRecord {
+  slotId: string;
+  pincode: string;
+  area: string;
+  label: string;
+  timeWindow: string;
+  sameDay: boolean;
+  deliveryFee: number;
+  freeAbove: number;
+  cutoff: string;
+  maxCapacity: number;
+  bookedCount: number;
+  active: boolean;
+}
+
+export interface PaymentRecord {
+  paymentId: string;
+  orderId: string;
+  userId?: string;
+  provider: 'cod' | 'razorpay';
+  method: PaymentMethod;
+  amount: number;
+  currency: 'INR';
+  status: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  webhookVerified?: boolean;
+  failureReason?: string;
+  paidAt?: string;
+  createdAt: string;
+}
+
+export interface NotificationRecord {
+  notificationId: string;
+  userId?: string;
+  orderId?: string;
+  type: string;
+  channel: 'in_app' | 'email';
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface UserDirectoryRecord {
+  userId: string;
+  clerkId?: string;
+  role?: 'customer' | 'admin' | 'manager';
+  fullName: string;
+  email: string;
+  phone: string;
+  city?: string;
+  updatedAt: string;
+}
+
 export interface ApiHealthResponse {
   ok: boolean;
   service: string;
@@ -24,6 +127,7 @@ export interface ApiHealthResponse {
   razorpayConfigured?: boolean;
   razorpayMode?: 'live' | 'test' | 'unconfigured';
   geminiConfigured: boolean;
+  storage?: StorageStatusInfo;
   timestamp: string;
 }
 
@@ -448,6 +552,30 @@ export const sunfloraApi = {
       { method: 'PATCH', body: JSON.stringify({ stageIndex }) }
     ),
 
+  getInventory: () =>
+    apiRequest<{ ok: boolean; inventory: InventoryItemRecord[] }>('/inventory'),
+
+  getCoupons: () =>
+    apiRequest<{ ok: boolean; coupons: CouponRecord[] }>('/coupons'),
+
+  getDeliverySlots: (pincode?: string) =>
+    apiRequest<{ ok: boolean; slots: DeliverySlotRecord[] }>(
+      pincode ? `/delivery-slots?pincode=${encodeURIComponent(pincode)}` : '/delivery-slots'
+    ),
+
+  getPayments: (token: string) =>
+    apiRequest<{ ok: boolean; payments: PaymentRecord[] }>('/payments', {}, token),
+
+  getNotifications: (token: string) =>
+    apiRequest<{ ok: boolean; notifications: NotificationRecord[] }>('/notifications', {}, token),
+
+  markNotificationRead: (id: string, token: string) =>
+    apiRequest<{ ok: boolean; notification: NotificationRecord }>(
+      `/notifications/${encodeURIComponent(id)}/read`,
+      { method: 'POST' },
+      token
+    ),
+
   getAdminOverview: () =>
     apiRequest<{
       ok: boolean;
@@ -475,7 +603,40 @@ export const sunfloraApi = {
         createdAt: string;
         status: string;
       }>;
+      payments?: PaymentRecord[];
+      coupons?: CouponRecord[];
+      deliverySlots?: DeliverySlotRecord[];
+      inventory?: InventoryItemRecord[];
+      users?: UserDirectoryRecord[];
+      notifications?: NotificationRecord[];
+      storage?: StorageStatusInfo;
     }>('/admin/overview'),
+
+  adminGetUsers: () =>
+    apiRequest<{ ok: boolean; users: UserDirectoryRecord[] }>('/admin/users'),
+
+  adminGetPayments: () =>
+    apiRequest<{ ok: boolean; payments: PaymentRecord[] }>('/admin/payments'),
+
+  adminUpdateInventory: (productId: string, stockQty: number, reason = 'admin_restock') =>
+    apiRequest<{ ok: boolean; item: InventoryItemRecord }>(
+      `/admin/inventory/${encodeURIComponent(productId)}`,
+      { method: 'PATCH', body: JSON.stringify({ stockQty, reason }) }
+    ),
+
+  adminUpsertCoupon: (payload: {
+    code: string;
+    type: 'percent' | 'flat';
+    value: number;
+    minOrder?: number;
+    maxDiscount?: number;
+    active?: boolean;
+    description?: string;
+  }) =>
+    apiRequest<{ ok: boolean; coupons: CouponRecord[] }>('/admin/coupons', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   adminUpdateProduct: (
     id: string,

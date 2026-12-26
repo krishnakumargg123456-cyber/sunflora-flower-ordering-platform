@@ -3,18 +3,31 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   Banknote,
+  Boxes,
   Check,
   CreditCard,
+  Database,
   Mail,
   Package,
   RefreshCw,
   RotateCcw,
   Search,
+  ShieldCheck,
   Store,
+  Tag,
   Truck,
+  Users,
 } from 'lucide-react';
 import { ORDER_STAGES, type CityConfig, type OrderRecord, type StoreProduct } from '../../data/storeData';
-import { sunfloraApi } from '../../lib/api';
+import {
+  sunfloraApi,
+  type CouponRecord,
+  type DeliverySlotRecord,
+  type InventoryItemRecord,
+  type PaymentRecord,
+  type StorageStatusInfo,
+  type UserDirectoryRecord,
+} from '../../lib/api';
 
 const CONSOLE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -45,7 +58,9 @@ export function AdminPreviewPage({
   onUpdateAnnouncement,
   onResetDefaults,
 }: AdminPreviewPageProps) {
-  const [tab, setTab] = useState<'orders' | 'products' | 'zones' | 'inquiries' | 'announcements'>('orders');
+  const [tab, setTab] = useState<
+    'orders' | 'products' | 'inventory' | 'payments' | 'coupons' | 'zones' | 'users' | 'inquiries' | 'announcements'
+  >('orders');
   const [announcementDraft, setAnnouncementDraft] = useState(
     activeCity.announcements[0] ?? ''
   );
@@ -56,8 +71,24 @@ export function AdminPreviewPage({
   const [orderFilter, setOrderFilter] = useState<'all' | 'active' | 'cod' | 'paid' | 'cancelled'>('all');
   const [productSearch, setProductSearch] = useState('');
   const [productFilter, setProductFilter] = useState<'all' | 'sameday' | 'seasonal' | 'hidden'>('all');
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [couponCode, setCouponCode] = useState('');
+  const [couponType, setCouponType] = useState<'percent' | 'flat'>('percent');
+  const [couponValue, setCouponValue] = useState('10');
+  const [couponMinOrder, setCouponMinOrder] = useState('499');
+  const [couponDesc, setCouponDesc] = useState('');
 
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [inventory, setInventory] = useState<InventoryItemRecord[]>([]);
+  const [coupons, setCoupons] = useState<CouponRecord[]>([]);
+  const [deliverySlots, setDeliverySlots] = useState<DeliverySlotRecord[]>([]);
+  const [users, setUsers] = useState<UserDirectoryRecord[]>([]);
+  const [storage, setStorage] = useState<StorageStatusInfo | null>(null);
+  const [healthFlags, setHealthFlags] = useState<{
+    razorpayMode: 'live' | 'test' | 'unconfigured';
+    clerkReady: boolean;
+  }>({ razorpayMode: 'unconfigured', clerkReady: false });
   const [contacts, setContacts] = useState<
     Array<{
       ticketId: string;
@@ -90,8 +121,18 @@ export function AdminPreviewPage({
   const loadOverview = async () => {
     setLoading(true);
     setLoadError(null);
-    const res = await sunfloraApi.getAdminOverview();
+    const [res, healthRes] = await Promise.all([
+      sunfloraApi.getAdminOverview(),
+      sunfloraApi.health(),
+    ]);
     setLoading(false);
+    if (healthRes.ok && healthRes.data) {
+      setHealthFlags({
+        razorpayMode: healthRes.data.razorpayMode ?? 'unconfigured',
+        clerkReady: Boolean(healthRes.data.clerkConfigured),
+      });
+      if (healthRes.data.storage) setStorage(healthRes.data.storage);
+    }
     if (!res.ok || !res.data) {
       setLoadError(res.error ?? 'Could not reach SUNFLORA backend server.');
       return;
@@ -99,8 +140,60 @@ export function AdminPreviewPage({
     setOrders(res.data.orders);
     setContacts(res.data.contacts);
     setStats(res.data.stats);
+    setPayments(res.data.payments ?? []);
+    setInventory(res.data.inventory ?? []);
+    setCoupons(res.data.coupons ?? []);
+    setDeliverySlots(res.data.deliverySlots ?? []);
+    setUsers(res.data.users ?? []);
+    if (res.data.storage) setStorage(res.data.storage);
     const ann = res.data.cities[0]?.announcements[0];
     if (ann) setAnnouncementDraft(ann);
+  };
+
+  const handleInventoryAdjust = async (productId: string, nextQty: number) => {
+    const safeQty = Math.max(0, nextQty);
+    const res = await sunfloraApi.adminUpdateInventory(productId, safeQty, 'studio_console_adjust');
+    if (res.ok && res.data?.item) {
+      setInventory((prev) => prev.map((it) => (it.productId === productId ? res.data!.item : it)));
+      flashNotice(`Stock updated → ${safeQty}`);
+    }
+  };
+
+  const handleCouponSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = couponCode.trim().toUpperCase();
+    if (code.length < 3) return;
+    const res = await sunfloraApi.adminUpsertCoupon({
+      code,
+      type: couponType,
+      value: Math.max(1, Number(couponValue) || 10),
+      minOrder: Math.max(0, Number(couponMinOrder) || 0),
+      maxDiscount: couponType === 'percent' ? 500 : Math.max(1, Number(couponValue) || 100),
+      active: true,
+      description: couponDesc.trim() || `${code} studio promotion`,
+    });
+    if (res.ok && res.data?.coupons) {
+      setCoupons(res.data.coupons);
+      setCouponCode('');
+      setCouponDesc('');
+      flashNotice(`Coupon ${code} saved`);
+    }
+  };
+
+  const handleCouponToggle = async (c: CouponRecord) => {
+    const res = await sunfloraApi.adminUpsertCoupon({
+      code: c.code,
+      type: c.type,
+      value: c.value,
+      minOrder: c.minOrder,
+      maxDiscount: c.maxDiscount,
+      active: !c.active,
+      description: c.description,
+    });
+    if (res.ok && res.data?.coupons) {
+      setCoupons(res.data.coupons);
+      flashNotice(`${c.code} ${!c.active ? 'activated' : 'paused'}`);
+    }
   };
 
   useEffect(() => {
@@ -267,6 +360,47 @@ export function AdminPreviewPage({
                 Orders, Catalogue &amp; Zones
               </h1>
             </div>
+
+            {/* Live Infrastructure Health Pills */}
+            <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-semibold">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 ${
+                  storage?.mode === 'mongodb-atlas'
+                    ? 'border-[#2E6A4E]/35 bg-[#E6F4EC] text-[#22543D]'
+                    : 'border-[#C89D7C]/50 bg-[#FFF3E0] text-[#8A4B08]'
+                }`}
+                title={storage?.error ?? undefined}
+              >
+                <Database className="h-3 w-3" />
+                {storage?.mode === 'mongodb-atlas'
+                  ? `Atlas · ${storage.dbName}`
+                  : storage?.mode === 'json-fallback'
+                    ? `Fallback · ${storage.dbName}`
+                    : 'Local JSON'}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 ${
+                  healthFlags.razorpayMode === 'live'
+                    ? 'border-[#2E6A4E]/35 bg-[#E6F4EC] text-[#22543D]'
+                    : healthFlags.razorpayMode === 'test'
+                      ? 'border-[#6E1734]/30 bg-[#F6E9ED] text-[#6E1734]'
+                      : 'border-[#E2D6CE] bg-white text-[#6B4350]'
+                }`}
+              >
+                <CreditCard className="h-3 w-3" />
+                Razorpay: {healthFlags.razorpayMode}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 ${
+                  healthFlags.clerkReady
+                    ? 'border-[#2E6A4E]/35 bg-[#E6F4EC] text-[#22543D]'
+                    : 'border-[#E2D6CE] bg-white text-[#6B4350]'
+                }`}
+              >
+                <ShieldCheck className="h-3 w-3" />
+                Clerk: {healthFlags.clerkReady ? 'Ready' : 'Off'}
+              </span>
+            </div>
           </div>
 
           {loadError && (
@@ -328,12 +462,16 @@ export function AdminPreviewPage({
           )}
 
           {/* Animated Tab Bar */}
-          <div className="mt-7 flex gap-6 overflow-x-auto border-b border-[#C89D7C]/26 text-[11px] font-semibold uppercase tracking-[0.12em]">
+          <div className="mt-7 flex gap-5 overflow-x-auto border-b border-[#C89D7C]/26 text-[10.5px] font-semibold uppercase tracking-[0.12em]">
             {(
               [
                 ['orders', `Orders (${orders.length})`],
                 ['products', `Products (${products.length})`],
+                ['inventory', `Inventory (${inventory.length})`],
+                ['payments', `Payments (${payments.length})`],
+                ['coupons', `Coupons (${coupons.length})`],
                 ['zones', `Zones (${activeCity.deliveryZones.length})`],
+                ['users', `Users (${users.length})`],
                 ['inquiries', `Inquiries (${contacts.length})`],
                 ['announcements', 'Announcement'],
               ] as const
@@ -615,7 +753,257 @@ export function AdminPreviewPage({
               </motion.div>
             )}
 
-            {/* ZONES TAB */}
+            {/* INVENTORY TAB */}
+            {tab === 'inventory' && (
+              <motion.div
+                key="tab-inventory"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="mt-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9E6B4F]">
+                    <Boxes className="h-3.5 w-3.5" /> Live Stem Stock Control
+                  </p>
+                  <div className="relative w-full max-w-[260px]">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9E6B4F]" />
+                    <input
+                      type="text"
+                      value={inventorySearch}
+                      onChange={(e) => setInventorySearch(e.target.value)}
+                      placeholder="Search SKU or flower..."
+                      className="h-9 w-full rounded-full border border-[#C89D7C]/40 bg-white pl-9 pr-4 text-xs focus:border-[#450D20] focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-[#C89D7C]/30 bg-white px-4">
+                  <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E9DFD7] text-[10px] uppercase tracking-[0.12em] text-[#9E6B4F]">
+                        <th className="py-3.5 pr-4">Arrangement</th>
+                        <th className="py-3.5 px-3">SKU</th>
+                        <th className="py-3.5 px-3">Stock Qty</th>
+                        <th className="py-3.5 px-3">Status</th>
+                        <th className="py-3.5 pl-3">Quick Restock</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F2EAE3]">
+                      {inventory
+                        .filter((it) => {
+                          const q = inventorySearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return it.name.toLowerCase().includes(q) || it.sku.toLowerCase().includes(q);
+                        })
+                        .map((it) => {
+                          const low = it.stockQty <= it.lowStockThreshold;
+                          return (
+                            <tr key={it.productId}>
+                              <td className="py-3 pr-4 font-editorial text-base text-[#2A1019]">{it.name}</td>
+                              <td className="py-3 px-3 text-[10.5px] font-medium tabular-nums text-[#6B4350]">{it.sku}</td>
+                              <td className="py-3 px-3 font-semibold tabular-nums text-[#450D20]">{it.stockQty}</td>
+                              <td className="py-3 px-3">
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                    it.stockQty === 0
+                                      ? 'bg-[#FCE4EA] text-[#8C1D40]'
+                                      : low
+                                        ? 'bg-[#FFF3E0] text-[#8A4B08]'
+                                        : 'bg-[#E6F4EC] text-[#22543D]'
+                                  }`}
+                                >
+                                  {it.stockQty === 0 ? 'Out' : low ? 'Low Stock' : 'In Stock'}
+                                </span>
+                              </td>
+                              <td className="py-3 pl-3">
+                                <div className="flex items-center gap-1.5">
+                                  {[-5, 5, 10].map((d) => (
+                                    <button
+                                      key={d}
+                                      type="button"
+                                      onClick={() => void handleInventoryAdjust(it.productId, it.stockQty + d)}
+                                      className="rounded-full border border-[#C89D7C]/45 bg-[#FBF6F3] px-2.5 py-1 text-[10.5px] font-semibold tabular-nums text-[#450D20] hover:border-[#450D20] hover:bg-[#F6E9ED]"
+                                    >
+                                      {d > 0 ? `+${d}` : d}
+                                    </button>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              </motion.div>
+            )}
+
+            {/* PAYMENTS LEDGER TAB */}
+            {tab === 'payments' && (
+              <motion.div
+                key="tab-payments"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="mt-6 space-y-3"
+              >
+                {payments.length === 0 ? (
+                  <div className="rounded-2xl border border-[#C89D7C]/30 bg-white py-14 text-center">
+                    <CreditCard className="mx-auto h-8 w-8 text-[#9E6B4F]" strokeWidth={1.4} />
+                    <p className="font-editorial mt-3 text-xl text-[#2A1019]">No payment entries yet</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-2xl border border-[#C89D7C]/30 bg-white px-4">
+                    <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#E9DFD7] text-[10px] uppercase tracking-[0.12em] text-[#9E6B4F]">
+                          <th className="py-3.5 pr-3">Payment ID</th>
+                          <th className="py-3.5 px-3">Order</th>
+                          <th className="py-3.5 px-3">Method</th>
+                          <th className="py-3.5 px-3">Amount</th>
+                          <th className="py-3.5 px-3">Status</th>
+                          <th className="py-3.5 pl-3">Gateway Ref</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F2EAE3]">
+                        {payments.map((p) => (
+                          <tr key={p.paymentId}>
+                            <td className="py-3 pr-3 font-medium tabular-nums text-[#450D20]">{p.paymentId}</td>
+                            <td className="py-3 px-3 tabular-nums text-[#2A1019]">{p.orderId}</td>
+                            <td className="py-3 px-3 uppercase text-[#6B4350]">{p.method}</td>
+                            <td className="py-3 px-3 font-semibold tabular-nums text-[#2A1019]">₹{p.amount.toLocaleString('en-IN')}</td>
+                            <td className="py-3 px-3">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                  p.status === 'paid'
+                                    ? 'bg-[#E6F4EC] text-[#22543D]'
+                                    : p.status === 'failed'
+                                      ? 'bg-[#FCE4EA] text-[#8C1D40]'
+                                      : 'bg-[#FFF3E0] text-[#8A4B08]'
+                                }`}
+                              >
+                                {p.status}
+                                {p.webhookVerified ? ' · Verified' : ''}
+                              </span>
+                            </td>
+                            <td className="py-3 pl-3 text-[11px] tabular-nums text-[#6B4350]">
+                              {p.razorpayPaymentId || p.razorpayOrderId || 'Doorstep COD'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* COUPONS TAB */}
+            {tab === 'coupons' && (
+              <motion.div
+                key="tab-coupons"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-3"
+              >
+                <div className="space-y-3 lg:col-span-2">
+                  {coupons.map((c) => (
+                    <div
+                      key={c.code}
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#C89D7C]/35 bg-white p-5 text-xs shadow-xs"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Tag className="h-3.5 w-3.5 text-[#8C1D40]" />
+                          <span className="font-semibold tracking-[0.08em] text-[#450D20]">{c.code}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase ${
+                              c.active ? 'bg-[#E6F4EC] text-[#22543D]' : 'bg-[#F2EAE3] text-[#6B4350]'
+                            }`}
+                          >
+                            {c.active ? 'Active' : 'Paused'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11.5px] text-[#6B4350]">{c.description}</p>
+                        <p className="mt-0.5 text-[10.5px] tabular-nums text-[#8E7A70]">
+                          {c.type === 'percent' ? `${c.value}% off (cap ₹${c.maxDiscount})` : `Flat ₹${c.value} off`} · Min ₹{c.minOrder} · Used {c.usedCount}×
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleCouponToggle(c)}
+                        className={`rounded-full px-4 py-1.5 text-[10.5px] font-semibold uppercase ${
+                          c.active ? 'border border-[#C89D7C]/50 text-[#6B4350]' : 'bg-[#450D20] text-white'
+                        }`}
+                      >
+                        {c.active ? 'Pause' : 'Activate'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={(e) => void handleCouponSave(e)}
+                  className="space-y-3 rounded-2xl border border-[#C89D7C]/35 bg-white p-5 text-xs"
+                >
+                  <p className="font-editorial text-[20px] text-[#2A1019]">Create / Update Coupon</p>
+                  <input
+                    type="text"
+                    required
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                    placeholder="CODE (e.g. FESTIVE15)"
+                    className="h-9 w-full rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-3 uppercase focus:border-[#450D20] focus:outline-none"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={couponType}
+                      onChange={(e) => setCouponType(e.target.value as 'percent' | 'flat')}
+                      className="h-9 rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-2.5 focus:border-[#450D20] focus:outline-none"
+                    >
+                      <option value="percent">Percent %</option>
+                      <option value="flat">Flat ₹</option>
+                    </select>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={couponValue}
+                      onChange={(e) => setCouponValue(e.target.value)}
+                      placeholder="Value"
+                      className="h-9 rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-3 tabular-nums focus:border-[#450D20] focus:outline-none"
+                    />
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    value={couponMinOrder}
+                    onChange={(e) => setCouponMinOrder(e.target.value)}
+                    placeholder="Min order ₹"
+                    className="h-9 w-full rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-3 tabular-nums focus:border-[#450D20] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={couponDesc}
+                    onChange={(e) => setCouponDesc(e.target.value)}
+                    placeholder="Short description"
+                    className="h-9 w-full rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-3 focus:border-[#450D20] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="h-10 w-full rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734] text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:brightness-110"
+                  >
+                    Save Promo Code
+                  </button>
+                </form>
+              </motion.div>
+            )}
+
+            {/* ZONES & SLOTS TAB */}
             {tab === 'zones' && (
               <motion.div
                 key="tab-zones"
@@ -626,30 +1014,50 @@ export function AdminPreviewPage({
                 className="mt-6 space-y-6"
               >
                 <div className="divide-y divide-[#E9DFD7] rounded-2xl border border-[#C89D7C]/30 bg-white px-5">
-                  {activeCity.deliveryZones.map((zone) => (
-                    <div
-                      key={zone.pincode}
-                      className="flex flex-wrap items-center justify-between gap-4 py-4 text-xs"
-                    >
-                      <div>
-                        <p className="font-semibold text-[#450D20] tabular-nums">
-                          {zone.pincode} — {zone.area}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-[#6B4350]">
-                          Fee ₹{zone.deliveryFee} · Free above ₹{zone.freeAbove} · Cutoff {zone.cutoff}
-                        </p>
+                  {activeCity.deliveryZones.map((zone) => {
+                    const zSlots = deliverySlots.filter((s) => s.pincode === zone.pincode);
+                    return (
+                      <div key={zone.pincode} className="space-y-2.5 py-4 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                          <div>
+                            <p className="font-semibold text-[#450D20] tabular-nums">
+                              {zone.pincode} — {zone.area}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#6B4350]">
+                              Fee ₹{zone.deliveryFee} · Free above ₹{zone.freeAbove} · Cutoff {zone.cutoff}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleZoneToggle(zone.pincode, zone.sameDay)}
+                            className={`rounded-full px-4 py-1.5 text-[10.5px] font-semibold uppercase ${
+                              zone.sameDay ? 'bg-[#450D20] text-white' : 'border border-[#C89D7C]/50 text-[#6B4350]'
+                            }`}
+                          >
+                            {zone.sameDay ? 'Same-Day On' : 'Next-Day Only'}
+                          </button>
+                        </div>
+                        {zSlots.length > 0 && (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            {zSlots.map((s) => {
+                              const pct = Math.min(100, Math.round((s.bookedCount / Math.max(1, s.maxCapacity)) * 100));
+                              return (
+                                <div key={s.slotId} className="rounded-xl border border-[#F0E6DF] bg-[#FBF6F3] px-3 py-2">
+                                  <div className="flex justify-between text-[10.5px]">
+                                    <span className="font-semibold text-[#450D20]">{s.label}</span>
+                                    <span className="tabular-nums text-[#6B4350]">{s.bookedCount}/{s.maxCapacity}</span>
+                                  </div>
+                                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#E9DFD7]">
+                                    <div className="h-full rounded-full bg-[#6E1734]" style={{ width: `${pct}%` }} />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleZoneToggle(zone.pincode, zone.sameDay)}
-                        className={`rounded-full px-4 py-1.5 text-[10.5px] font-semibold uppercase ${
-                          zone.sameDay ? 'bg-[#450D20] text-white' : 'border border-[#C89D7C]/50 text-[#6B4350]'
-                        }`}
-                      >
-                        {zone.sameDay ? 'Same-Day On' : 'Next-Day Only'}
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div>
@@ -670,6 +1078,48 @@ export function AdminPreviewPage({
                     ))}
                   </div>
                 </div>
+              </motion.div>
+            )}
+
+            {/* USERS TAB */}
+            {tab === 'users' && (
+              <motion.div
+                key="tab-users"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="mt-6 space-y-3"
+              >
+                {users.length === 0 ? (
+                  <div className="rounded-2xl border border-[#C89D7C]/30 bg-white py-14 text-center">
+                    <Users className="mx-auto h-8 w-8 text-[#9E6B4F]" strokeWidth={1.4} />
+                    <p className="font-editorial mt-3 text-xl text-[#2A1019]">No signed-in profiles saved yet</p>
+                    <p className="mt-1 text-xs text-[#6B4350]">
+                      Customers who sign in via Clerk and open their account dashboard sync here automatically.
+                    </p>
+                  </div>
+                ) : (
+                  users.map((u) => (
+                    <div
+                      key={u.userId}
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#C89D7C]/35 bg-white p-5 text-xs"
+                    >
+                      <div>
+                        <p className="font-editorial text-lg text-[#2A1019]">{u.fullName || 'Customer'}</p>
+                        <p className="text-[11.5px] text-[#6B4350]">
+                          {u.email || '—'} {u.phone ? `· ${u.phone}` : ''} {u.city ? `· ${u.city}` : ''}
+                        </p>
+                        <p className="mt-0.5 text-[10px] tabular-nums text-[#8E7A70]">
+                          Clerk ID: {u.clerkId || u.userId}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-[#F6E9ED] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#6E1734]">
+                        {u.role || 'customer'}
+                      </span>
+                    </div>
+                  ))
+                )}
               </motion.div>
             )}
 

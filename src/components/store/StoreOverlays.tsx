@@ -822,7 +822,7 @@ export function StoreCartDrawer({
   onProceedToCheckout,
 }: CartDrawerProps) {
   const [coupon, setCoupon] = useState('');
-  const [discountApplied, setDiscountApplied] = useState(false);
+  const [appliedCode, setAppliedCode] = useState<string | null>(null);
   const [couponMsg, setCouponMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -837,7 +837,12 @@ export function StoreCartDrawer({
   if (!open) return null;
 
   const subtotal = items.reduce((s, it) => s + it.unitPrice * it.quantity, 0);
-  const discount = discountApplied ? Math.round(subtotal * 0.1) : 0;
+  const discount =
+    appliedCode === 'SUNFLORA10'
+      ? Math.min(Math.round(subtotal * 0.1), 500)
+      : appliedCode === 'BRAJ100' && subtotal >= 1199
+        ? 100
+        : 0;
   const freeAbove = selectedPinZone?.freeAbove ?? 999;
   const freeRemaining = Math.max(0, freeAbove - subtotal);
   const freePct = Math.min(100, Math.round((subtotal / freeAbove) * 100));
@@ -859,13 +864,22 @@ export function StoreCartDrawer({
     const code = raw.trim().toUpperCase();
     setCoupon(code);
     if (code === 'SUNFLORA10') {
-      setDiscountApplied(true);
-      setCouponMsg({ tone: 'ok', text: 'Code SUNFLORA10 applied — 10% saved on subtotal.' });
+      setAppliedCode('SUNFLORA10');
+      setCouponMsg({ tone: 'ok', text: 'SUNFLORA10 applied — 10% saved (up to ₹500).' });
+    } else if (code === 'BRAJ100') {
+      if (subtotal >= 1199) {
+        setAppliedCode('BRAJ100');
+        setCouponMsg({ tone: 'ok', text: 'BRAJ100 applied — flat ₹100 saved.' });
+      } else {
+        setAppliedCode(null);
+        setCouponMsg({ tone: 'err', text: 'BRAJ100 requires a minimum subtotal of ₹1,199.' });
+      }
     } else if (!code) {
-      setCouponMsg({ tone: 'err', text: 'Enter code SUNFLORA10 for 10% off.' });
+      setAppliedCode(null);
+      setCouponMsg({ tone: 'err', text: 'Try SUNFLORA10 (10% off) or BRAJ100 (₹100 off above ₹1,199).' });
     } else {
-      setDiscountApplied(false);
-      setCouponMsg({ tone: 'err', text: `Code "${code}" not recognized. Try SUNFLORA10.` });
+      setAppliedCode(code);
+      setCouponMsg({ tone: 'ok', text: `Code "${code}" will be verified against studio promos at checkout.` });
     }
   };
 
@@ -1070,15 +1084,24 @@ export function StoreCartDrawer({
                 </button>
               </div>
 
-              {!discountApplied && !couponMsg && (
-                <button
-                  type="button"
-                  onClick={() => applyCouponCode('SUNFLORA10')}
-                  className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[#6E1734] hover:underline"
-                >
-                  <Sparkles className="h-3 w-3 text-[#C89D7C]" />
-                  <span>Tap to apply first-order code <strong>SUNFLORA10</strong> (10% off)</span>
-                </button>
+              {!discount && !couponMsg && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => applyCouponCode('SUNFLORA10')}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#C89D7C]/40 bg-[#FBF6F3] px-2.5 py-1 text-[10.5px] font-medium text-[#6E1734] hover:border-[#450D20]"
+                  >
+                    <Sparkles className="h-3 w-3 text-[#C89D7C]" />
+                    <strong>SUNFLORA10</strong> · 10% off
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyCouponCode('BRAJ100')}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#C89D7C]/40 bg-[#FBF6F3] px-2.5 py-1 text-[10.5px] font-medium text-[#6E1734] hover:border-[#450D20]"
+                  >
+                    <strong>BRAJ100</strong> · ₹100 off
+                  </button>
+                </div>
               )}
 
               {couponMsg && (
@@ -1098,7 +1121,7 @@ export function StoreCartDrawer({
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-[#22543D]">
-                    <dt>First-order discount (10%)</dt>
+                    <dt>Promo discount ({appliedCode})</dt>
                     <dd className="tabular-nums">−₹{discount.toLocaleString('en-IN')}</dd>
                   </div>
                 )}
@@ -1126,7 +1149,7 @@ export function StoreCartDrawer({
 
               <button
                 type="button"
-                onClick={() => onProceedToCheckout(discountApplied ? 'SUNFLORA10' : coupon.trim())}
+                onClick={() => onProceedToCheckout(appliedCode ?? coupon.trim().toUpperCase())}
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734] text-[12px] font-semibold tracking-[0.12em] text-white uppercase shadow-md transition-all hover:brightness-110"
               >
                 <span>Proceed to Checkout · ₹{total.toLocaleString('en-IN')}</span>
