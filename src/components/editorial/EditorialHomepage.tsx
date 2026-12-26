@@ -29,6 +29,7 @@ import {
 } from '../../data/storeData';
 import { EditorialLowerSections } from './EditorialLowerSections';
 import { SunflowerMuseLookbook } from './SunflowerMuseLookbook';
+import type { BannerDto, HomepageConfigDto } from '../../lib/adminApi';
 
 const HERO_IMAGE = '/src/assets/images/sunflora_editorial_hero_1798115308305.jpg';
 const PHILOSOPHY_IMAGE = '/src/assets/images/sunflora_florist_arranging_1798115306155.jpg';
@@ -44,6 +45,8 @@ interface EditorialHomepageProps {
   wishlistIds: string[];
   selectedPinZone: PinZoneInfo | null;
   orderCount: number;
+  homepageConfig?: HomepageConfigDto | null;
+  activeBanners?: BannerDto[];
   onSelectCity: (cityId: string) => void;
   onSelectPinZone: (zone: PinZoneInfo | null) => void;
   onOpenMenu: (opts?: { section?: MenuSectionId | 'all'; query?: string; occasion?: string | null }) => void;
@@ -236,6 +239,8 @@ export function EditorialHomepage({
   wishlistIds,
   selectedPinZone,
   orderCount,
+  homepageConfig,
+  activeBanners = [],
   onSelectCity,
   onSelectPinZone,
   onOpenMenu,
@@ -381,17 +386,35 @@ export function EditorialHomepage({
                 className="font-editorial mt-4 text-[38px] leading-[1.04] tracking-[-0.025em] text-[#2A1019] sm:text-[50px]"
                 style={{ textWrap: 'balance' }}
               >
-                Flowers say what words{' '}
-                <span className="italic text-[#8C1D40]">can’t.</span>
+                {homepageConfig?.heroHeading ? (
+                  homepageConfig.heroHeading
+                ) : (
+                  <>
+                    Flowers say what words{' '}
+                    <span className="italic text-[#8C1D40]">can’t.</span>
+                  </>
+                )}
               </h2>
 
               <p className="mt-5 text-[15px] leading-[1.78] text-[#5C3A45]">
-                Every bloom has a story. Every gift carries a feeling. Born as an
-                independent floral studio in {activeCity.name}, SUNFLORA began with a
-                quiet rebellion against rushed plastic bouquets — pairing morning-cut
-                stems with breathable cotton-linen paper, silk ribbons, and honest local
-                delivery.
+                {homepageConfig?.heroSubtitle ||
+                  `Every bloom has a story. Every gift carries a feeling. Born as an independent floral studio in ${activeCity.name}, SUNFLORA began with a quiet rebellion against rushed plastic bouquets — pairing morning-cut stems with breathable cotton-linen paper, silk ribbons, and honest local delivery.`}
               </p>
+              {activeBanners.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenMenu({
+                      section: (activeBanners[0].ctaTarget as MenuSectionId | 'all') || 'all',
+                    })
+                  }
+                  className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#C89D7C]/50 bg-[#FFF7EC] px-4 py-1.5 text-[11px] font-semibold text-[#5C2E04] transition-colors hover:border-[#450D20]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#9E6B4F]" />
+                  <span>{activeBanners[0].title}</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              )}
               <p className="mt-3.5 text-[15px] leading-[1.78] text-[#5C3A45]">
                 From one dew-kissed crimson rose to a hand-tied wedding dome, every bunch
                 is conditioned at 5 AM and wrapped to feel unhurried, warm, and deeply

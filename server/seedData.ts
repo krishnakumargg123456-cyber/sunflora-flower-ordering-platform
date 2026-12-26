@@ -1,9 +1,12 @@
 import { CITY_REGISTRY } from '../src/data/cities.js';
 import { FLOWER_MENU_SECTIONS, STORE_PRODUCTS } from '../src/data/storeData.js';
 import type {
+  StoredBanner,
   StoredCategory,
   StoredCoupon,
   StoredDeliverySlot,
+  StoredDeliveryStaff,
+  StoredHomepageConfig,
   StoredInventoryItem,
   StoredOrder,
   StoredPayment,
@@ -38,6 +41,7 @@ export function buildSeedProducts(): StoredProductDoc[] {
   const now = new Date().toISOString();
   return STORE_PRODUCTS.map((p) => ({
     id: p.id,
+    slug: p.id,
     name: p.name,
     flowerName: p.flowerName ?? p.name,
     category: p.category,
@@ -45,14 +49,30 @@ export function buildSeedProducts(): StoredProductDoc[] {
     price: p.price,
     mrp: p.mrp ?? null,
     image: p.image,
+    galleryImages: [p.image],
     description: p.description,
+    shortDescription: p.description.slice(0, 110),
     stemType: p.stemType ?? '',
+    flowerType: p.category,
+    flowerColor: p.tags?.[0] ?? 'Mixed',
+    stemCount: p.sizeLabel ?? '',
+    bouquetSize: p.sizeLabel ?? 'Standard',
+    variants: [],
+    freshnessInfo: p.vaseLife ? `Lasts ${p.vaseLife} with daily cool water` : 'Morning-cut at 5 AM, hydrated upright',
+    status: 'published',
+    isFeatured: ['single-crimson-rose', 'double-blush-cream-peonies', 'velvet-rose-korean-bouquet', 'rose-chocolate-combo'].includes(p.id),
+    isBestseller: p.rating >= 4.9,
+    isNewArrival: Boolean(p.isSeasonal),
+    sourceLabel: p.sourceLabel,
     occasions: p.occasions,
     tags: p.tags,
     rating: p.rating,
     isSeasonal: Boolean(p.isSeasonal),
     available: p.cityAvailability?.mathura?.available ?? true,
     sameDayEligible: p.cityAvailability?.mathura?.sameDayEligible ?? true,
+    seoTitle: `${p.name} | SUNFLORA Mathura`,
+    seoDescription: p.description.slice(0, 155),
+    isCustom: false,
     updatedAt: now,
   }));
 }
@@ -61,14 +81,77 @@ export function buildSeedCategories(): StoredCategory[] {
   const now = new Date().toISOString();
   return FLOWER_MENU_SECTIONS.map((s, idx) => ({
     id: s.id,
+    slug: s.id,
     title: s.label,
     subtitle: s.note,
     eyebrow: s.eyebrow,
+    image: s.previewImage,
+    seoTitle: `${s.label} — Fresh Flowers in Mathura | SUNFLORA`,
+    seoDescription: s.note,
     order: idx + 1,
     active: true,
     productCount: STORE_PRODUCTS.filter((p) => p.menuSection === s.id).length,
     updatedAt: now,
   }));
+}
+
+export function buildSeedHomepage(): StoredHomepageConfig {
+  const now = new Date().toISOString();
+  return {
+    announcementBar: 'Fresh Flowers, Thoughtful Gifts — Now Launching in Mathura.',
+    heroBadge: 'Morning-Cut Daily · Mathura Atelier',
+    heroHeading: 'Flowers say what words can’t.',
+    heroSubtitle:
+      'Hand-tied heirloom roses, golden sunflowers, sacred lotus, and artisan gift hampers wrapped in breathable cotton-linen paper with complimentary handwritten note cards.',
+    heroCtaText: 'Explore Flower Shop',
+    heroCtaTarget: 'all',
+    heroImage: '/src/assets/images/sunflora_editorial_hero_1798115308305.jpg',
+    featuredProductIds: [
+      'single-crimson-rose',
+      'double-blush-cream-peonies',
+      'velvet-rose-korean-bouquet',
+      'rose-chocolate-combo',
+    ],
+    sections: [
+      { id: 'sec-story', key: 'story', title: 'Our Story & Philosophy', visible: true, order: 1 },
+      { id: 'sec-collections', key: 'collections', title: 'Shop by Collection', visible: true, order: 2 },
+      { id: 'sec-edit', key: 'featured-edit', title: 'The Sunflora Edit', visible: true, order: 3 },
+      { id: 'sec-lookbook', key: 'lookbook', title: 'The Sunflower Muse Lookbook', visible: true, order: 4 },
+      { id: 'sec-occasions', key: 'occasions', title: 'Gifts for Every Moment', visible: true, order: 5 },
+      { id: 'sec-bespoke', key: 'bespoke', title: 'Bespoke Bouquet Studio', visible: true, order: 6 },
+      { id: 'sec-pairings', key: 'pairings', title: 'Flowers Paired with Gifts', visible: true, order: 7 },
+      { id: 'sec-plants', key: 'plants', title: 'Living Greens & Vases', visible: true, order: 8 },
+      { id: 'sec-delivery', key: 'delivery', title: 'Mathura PIN Delivery', visible: true, order: 9 },
+      { id: 'sec-journal', key: 'journal', title: 'Flower Care Journal', visible: true, order: 10 },
+      { id: 'sec-reviews', key: 'reviews', title: 'Guest Notes & Reviews', visible: true, order: 11 },
+      { id: 'sec-faqs', key: 'faqs', title: 'Common Questions', visible: true, order: 12 },
+    ],
+    updatedAt: now,
+  };
+}
+
+export function buildSeedBanners(): StoredBanner[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'bnr-first-order',
+      title: 'Welcome to SUNFLORA Mathura',
+      subtitle: 'Use code SUNFLORA10 for 10% off your first bouquet · Free delivery above ₹999.',
+      image: '/src/assets/images/velvet_rose_korean_1798126023498.jpg',
+      ctaText: 'Shop Signature Bouquets',
+      ctaTarget: 'signature-bouquets',
+      active: true,
+      order: 1,
+      updatedAt: now,
+    },
+  ];
+}
+
+export function buildSeedDeliveryStaff(): StoredDeliveryStaff[] {
+  return [
+    { id: 'staff-arjun', name: 'Arjun Sharma', phone: '9876501122', activeZones: ['281001', '281003', '281004'], active: true },
+    { id: 'staff-rohit', name: 'Rohit Verma', phone: '9876503344', activeZones: ['281121', '281006', '281201'], active: true },
+  ];
 }
 
 export function buildSeedInventory(): StoredInventoryItem[] {

@@ -12,6 +12,14 @@ import {
   SAMPLE_REVIEWS,
   STORE_PRODUCTS,
 } from '../src/data/storeData.js';
+import { registerAdminRoutes } from './adminRoutes.js';
+import {
+  handleAdminLogin,
+  handleAdminLogout,
+  handleAdminMe,
+  isAdminAuthConfigured,
+  requirePrivateAdmin,
+} from './adminAuth.js';
 import {
   isClerkBackendSecretConfigured,
   isClerkConfigured,
@@ -32,34 +40,88 @@ import {
   type StoredPayment,
   type SunfloraDatabase,
 } from './db.js';
-import { buildPaymentFromOrder, resolveUserRole } from './seedData.js';
+import { buildPaymentFromOrder } from './seedData.js';
 
 function getEffectiveProducts(db: SunfloraDatabase) {
-  return STORE_PRODUCTS.map((p) => {
-    const ov = db.catalogOverrides[p.id];
-    if (!ov) return p;
-    const mathuraAvail = p.cityAvailability?.mathura;
+  const baseMap = new Map(STORE_PRODUCTS.map((p) => [p.id, p]));
+  const result = db.products.map((doc) => {
+    const base = baseMap.get(doc.id);
+    const ov = db.catalogOverrides[doc.id];
+    const inv = db.inventory[doc.id];
+    const price = ov?.price ?? doc.price;
+    const mrpVal = ov?.mrp !== undefined ? (ov.mrp === null ? undefined : ov.mrp) : (doc.mrp ?? undefined);
+    const available =
+      (doc.status ?? 'published') === 'published' &&
+      (ov?.available ?? doc.available) &&
+      (!inv || inv.stockQty > 0);
+    const sameDayEligible = ov?.sameDayEligible ?? doc.sameDayEligible;
+    const isSeasonal = ov?.isSeasonal ?? doc.isSeasonal;
+
+    if (base) {
+      const mathuraAvail = base.cityAvailability?.mathura;
+      return {
+        ...base,
+        name: doc.name || base.name,
+        flowerName: doc.flowerName || base.flowerName,
+        description: doc.description || base.description,
+        category: doc.category || base.category,
+        menuSection: (doc.menuSection || base.menuSection) as typeof base.menuSection,
+        image: doc.image || base.image,
+        price,
+        mrp: mrpVal,
+        isSeasonal,
+        occasions: doc.occasions?.length ? doc.occasions : base.occasions,
+        tags: doc.tags?.length ? doc.tags : base.tags,
+        cityAvailability: {
+          ...base.cityAvailability,
+          mathura: {
+            ...(mathuraAvail ?? {
+              available: true,
+              sameDayEligible: true,
+              nextDayEligible: true,
+              deliveryNote: 'Mathura studio delivery',
+            }),
+            available,
+            sameDayEligible,
+          },
+        },
+      };
+    }
+
+    // Custom flower/product added from Admin Dashboard!
     return {
-      ...p,
-      ...(ov.price !== undefined ? { price: ov.price } : {}),
-      ...(ov.mrp !== undefined ? { mrp: ov.mrp === null ? undefined : ov.mrp } : {}),
-      ...(ov.isSeasonal !== undefined ? { isSeasonal: ov.isSeasonal } : {}),
+      id: doc.id,
+      name: doc.name,
+      flowerName: doc.flowerName || doc.name,
+      menuSection: (doc.menuSection || 'signature-bouquets') as (typeof STORE_PRODUCTS)[number]['menuSection'],
+      stemType: (doc.stemType || 'bouquet') as (typeof STORE_PRODUCTS)[number]['stemType'],
+      sourceLabel: doc.sourceLabel || 'Sunflora Studio Mathura',
+      image: doc.image,
+      imageAlt: doc.name,
+      description: doc.description,
+      price,
+      mrp: mrpVal,
+      category: doc.category,
+      occasions: doc.occasions?.length ? doc.occasions : ['Birthday', 'Just Because'],
+      tags: doc.tags ?? [],
+      rating: doc.rating ?? 4.9,
+      reviewCount: 0,
+      isSeasonal,
+      sizeLabel: doc.bouquetSize || doc.stemCount || 'Hand-tied bouquet',
+      deliveryText: sameDayEligible ? 'Same-day in Mathura · 90–120 mins' : 'Scheduled next-day in Mathura',
+      vaseLife: doc.freshnessInfo || '5–7 days',
       cityAvailability: {
-        ...p.cityAvailability,
-        ...(mathuraAvail
-          ? {
-              mathura: {
-                ...mathuraAvail,
-                ...(ov.available !== undefined ? { available: ov.available } : {}),
-                ...(ov.sameDayEligible !== undefined
-                  ? { sameDayEligible: ov.sameDayEligible }
-                  : {}),
-              },
-            }
-          : {}),
+        mathura: {
+          available,
+          sameDayEligible,
+          nextDayEligible: true,
+          sellerId: 'sunflora-mathura',
+          deliveryNote: sameDayEligible ? 'Same-day in eligible Mathura PINs' : 'Scheduled next-day in Mathura',
+        },
       },
-    };
+    } as (typeof STORE_PRODUCTS)[number];
   });
+  return result;
 }
 
 function getEffectiveCities(db: SunfloraDatabase) {
@@ -181,28 +243,12 @@ function adjustSlotBooking(
 }
 
 /**
- * Authorization middleware matching the architecture diagram:
- * Clerk Auth -> Express API -> Authorization Middleware -> Business Logic.
- * Enforced strictly when ENFORCE_ADMIN_AUTH=true; passthrough in local preview dev.
+ * Strict Owner-Only Admin Middleware:
+ * ONLY allows a signed HTTP-only private admin session cookie issued by
+ * POST /api/admin/auth/login (fixed ADMIN_EMAIL + ADMIN_PASSWORD in .env).
+ * Customer Clerk logins are explicitly ignored and denied.
  */
-function requireAdminAccess(req: AuthenticatedRequest, res: express.Response, next: express.NextFunction) {
-  if (process.env.ENFORCE_ADMIN_AUTH !== 'true') {
-    next();
-    return;
-  }
-  void requireAuth(req, res, () => {
-    const db = readDb();
-    const uid = req.authUserId || '';
-    const profile = db.profiles[uid];
-    const role = profile?.role || resolveUserRole(uid, req.authEmail);
-    req.authRole = role;
-    if (role !== 'admin' && role !== 'manager') {
-      res.status(403).json({ ok: false, error: 'Admin or manager access required.' });
-      return;
-    }
-    next();
-  });
-}
+const requireAdminAccess = requirePrivateAdmin;
 
 interface RawBodyRequest extends Request {
   rawBody?: string;
@@ -256,7 +302,7 @@ app.use((req, res, next) => {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Razorpay-Signature');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Razorpay-Signature, X-Admin-Token');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
@@ -276,6 +322,7 @@ app.get('/api/health', (_req, res) => {
     productsCount: STORE_PRODUCTS.length,
     clerkConfigured: isClerkConfigured(),
     clerkBackendReady: isClerkBackendSecretConfigured(),
+    adminConfigured: isAdminAuthConfigured(),
     razorpayConfigured: rzp.configured,
     razorpayMode: rzp.mode,
     geminiConfigured: Boolean(
@@ -360,15 +407,23 @@ app.get('/api/products/:id', (req, res) => {
 app.get('/api/categories', (_req, res) => {
   const db = readDb();
   const products = getEffectiveProducts(db);
-  const categories = FLOWER_MENU_SECTIONS.map((sec) => {
-    const items = products.filter((p) => p.menuSection === sec.id);
-    const minPrice = items.length ? Math.min(...items.map((x) => x.price)) : null;
-    return {
-      ...sec,
-      count: items.length,
-      minPrice,
-    };
-  });
+  const categories = db.categories
+    .filter((c) => c.active)
+    .sort((a, b) => a.order - b.order)
+    .map((sec) => {
+      const items = products.filter((p) => p.menuSection === sec.id && p.cityAvailability?.mathura?.available !== false);
+      const minPrice = items.length ? Math.min(...items.map((x) => x.price)) : null;
+      return {
+        id: sec.id,
+        label: sec.title,
+        shortLabel: sec.title,
+        note: sec.subtitle,
+        eyebrow: sec.eyebrow,
+        previewImage: sec.image || '/src/assets/images/natural_bouquet_roses_1798103517664.jpg',
+        count: items.length,
+        minPrice,
+      };
+    });
   res.json({ ok: true, total: categories.length, categories });
 });
 
@@ -1564,7 +1619,7 @@ app.get('/api/orders/:orderId/invoice', (req, res) => {
   });
 });
 
-app.patch('/api/orders/:orderId/status', (req, res) => {
+app.patch('/api/orders/:orderId/status', requireAdminAccess, (req, res) => {
   const targetId = String(req.params.orderId || '').trim().toUpperCase();
   const stageIndex = Number(req.body?.stageIndex);
   if (!Number.isInteger(stageIndex) || stageIndex < 0 || stageIndex >= ORDER_STAGES.length) {
@@ -1641,6 +1696,12 @@ app.post('/api/notifications/:id/read', requireAuth, (req: AuthenticatedRequest,
   res.json({ ok: true, notification: db.notifications[idx] });
 });
 
+// ── Private Owner-Only Admin Authentication (NO Google, NO Sign Up, NO Clerk) ─
+app.get('/api/admin/auth/me', handleAdminMe);
+app.post('/api/admin/auth/login', handleAdminLogin);
+app.post('/api/admin/auth/logout', handleAdminLogout);
+registerAdminRoutes(app);
+
 // ── Server-Backed Studio Admin Console APIs ──────────────────────────
 app.get('/api/admin/overview', requireAdminAccess, (_req, res) => {
   const db = readDb();
@@ -1690,15 +1751,16 @@ app.get('/api/admin/payments', requireAdminAccess, (_req, res) => {
   res.json({ ok: true, payments: db.payments });
 });
 
-const inventoryPatchSchema = z.object({
-  stockQty: z.number().int().min(0).max(10000),
-  reason: z.string().trim().max(80).optional().default('admin_restock'),
-});
-
 app.patch('/api/admin/inventory/:productId', requireAdminAccess, (req, res) => {
-  const parsed = inventoryPatchSchema.safeParse(req.body);
+  const parsed = z.object({
+    stockQty: z.number().int().min(0).max(10000).optional(),
+    reason: z.string().trim().max(80).optional().default('admin_restock'),
+    freshnessStatus: z.enum(['fresh', 'monitor', 'expiring']).optional(),
+    expiryDate: z.string().trim().max(40).nullable().optional(),
+    wastageDelta: z.number().int().min(0).max(1000).optional(),
+  }).safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid stock quantity.' });
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid stock update.' });
     return;
   }
   const db = readDb();
@@ -1708,12 +1770,26 @@ app.patch('/api/admin/inventory/:productId', requireAdminAccess, (req, res) => {
     return;
   }
   const now = new Date().toISOString();
-  const delta = parsed.data.stockQty - inv.stockQty;
-  inv.stockQty = parsed.data.stockQty;
-  inv.inStock = parsed.data.stockQty > 0;
-  if (delta > 0) inv.lastRestockedAt = now;
+  if (parsed.data.wastageDelta && parsed.data.wastageDelta > 0) {
+    const deducted = Math.min(inv.stockQty, parsed.data.wastageDelta);
+    inv.stockQty = Math.max(0, inv.stockQty - deducted);
+    inv.wastageCount = (inv.wastageCount ?? 0) + deducted;
+    inv.history = [{ delta: -deducted, reason: `wastage: ${parsed.data.reason}`, at: now }, ...(inv.history ?? [])].slice(0, 50);
+  } else if (parsed.data.stockQty !== undefined) {
+    const delta = parsed.data.stockQty - inv.stockQty;
+    inv.stockQty = parsed.data.stockQty;
+    if (delta > 0) inv.lastRestockedAt = now;
+    inv.history = [{ delta, reason: parsed.data.reason, at: now }, ...(inv.history ?? [])].slice(0, 50);
+  }
+  if (parsed.data.freshnessStatus) inv.freshnessStatus = parsed.data.freshnessStatus;
+  if (parsed.data.expiryDate !== undefined) inv.expiryDate = parsed.data.expiryDate;
+  inv.inStock = inv.stockQty > 0;
   inv.updatedAt = now;
-  inv.history = [{ delta, reason: parsed.data.reason, at: now }, ...(inv.history ?? [])].slice(0, 50);
+  const prod = db.products.find((p) => p.id === req.params.productId);
+  if (prod) {
+    prod.available = inv.stockQty > 0;
+    db.catalogOverrides[prod.id] = { ...(db.catalogOverrides[prod.id] ?? {}), available: inv.stockQty > 0 };
+  }
   writeDb(db);
   res.json({ ok: true, item: inv });
 });
@@ -1746,42 +1822,7 @@ app.post('/api/admin/coupons', requireAdminAccess, (req, res) => {
   res.json({ ok: true, coupons: db.coupons });
 });
 
-const adminProductPatchSchema = z.object({
-  price: z.number().min(99).max(100000).optional(),
-  mrp: z.number().min(0).max(100000).nullable().optional(),
-  available: z.boolean().optional(),
-  sameDayEligible: z.boolean().optional(),
-  isSeasonal: z.boolean().optional(),
-});
-
-app.patch('/api/admin/products/:id', requireAdminAccess, (req, res) => {
-  const parsed = adminProductPatchSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid product patch.' });
-    return;
-  }
-  if (!STORE_PRODUCTS.some((p) => p.id === req.params.id)) {
-    res.status(404).json({ ok: false, error: 'Product not found.' });
-    return;
-  }
-  const db = readDb();
-  db.catalogOverrides[req.params.id] = {
-    ...(db.catalogOverrides[req.params.id] ?? {}),
-    ...parsed.data,
-  };
-  const prodDoc = db.products.find((p) => p.id === req.params.id);
-  if (prodDoc) {
-    if (parsed.data.price !== undefined) prodDoc.price = parsed.data.price;
-    if (parsed.data.mrp !== undefined) prodDoc.mrp = parsed.data.mrp;
-    if (parsed.data.available !== undefined) prodDoc.available = parsed.data.available;
-    if (parsed.data.sameDayEligible !== undefined) prodDoc.sameDayEligible = parsed.data.sameDayEligible;
-    if (parsed.data.isSeasonal !== undefined) prodDoc.isSeasonal = parsed.data.isSeasonal;
-    prodDoc.updatedAt = new Date().toISOString();
-  }
-  writeDb(db);
-  const updated = getEffectiveProducts(db).find((p) => p.id === req.params.id);
-  res.json({ ok: true, product: updated });
-});
+// Product PATCH handled by registerAdminRoutes(app) with PriceHistory + full CRUD support.
 
 app.patch('/api/admin/zones/:pincode', requireAdminAccess, (req, res) => {
   const pin = String(req.params.pincode || '').replace(/\D/g, '');

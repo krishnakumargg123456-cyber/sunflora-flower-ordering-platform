@@ -7,6 +7,7 @@ import {
   Check,
   CreditCard,
   Database,
+  LogOut,
   Mail,
   Package,
   RefreshCw,
@@ -33,9 +34,12 @@ const CONSOLE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 interface AdminPreviewPageProps {
   open: boolean;
+  adminEmail?: string;
   activeCity: CityConfig;
   products: StoreProduct[];
   onClose: () => void;
+  onLogout?: () => void;
+  onUnauthorized?: () => void;
   onUpdateProduct: (
     id: string,
     patch: Partial<Pick<StoreProduct, 'price' | 'mrp' | 'isSeasonal'>> & {
@@ -50,9 +54,12 @@ interface AdminPreviewPageProps {
 
 export function AdminPreviewPage({
   open,
+  adminEmail,
   activeCity,
   products,
   onClose,
+  onLogout,
+  onUnauthorized,
   onUpdateProduct,
   onToggleZoneSameDay,
   onUpdateAnnouncement,
@@ -134,6 +141,10 @@ export function AdminPreviewPage({
       if (healthRes.data.storage) setStorage(healthRes.data.storage);
     }
     if (!res.ok || !res.data) {
+      if (res.status === 401 || res.status === 503) {
+        onUnauthorized?.();
+        return;
+      }
       setLoadError(res.error ?? 'Could not reach SUNFLORA backend server.');
       return;
     }
@@ -153,6 +164,10 @@ export function AdminPreviewPage({
   const handleInventoryAdjust = async (productId: string, nextQty: number) => {
     const safeQty = Math.max(0, nextQty);
     const res = await sunfloraApi.adminUpdateInventory(productId, safeQty, 'studio_console_adjust');
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
     if (res.ok && res.data?.item) {
       setInventory((prev) => prev.map((it) => (it.productId === productId ? res.data!.item : it)));
       flashNotice(`Stock updated → ${safeQty}`);
@@ -172,6 +187,10 @@ export function AdminPreviewPage({
       active: true,
       description: couponDesc.trim() || `${code} studio promotion`,
     });
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
     if (res.ok && res.data?.coupons) {
       setCoupons(res.data.coupons);
       setCouponCode('');
@@ -190,6 +209,10 @@ export function AdminPreviewPage({
       active: !c.active,
       description: c.description,
     });
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
     if (res.ok && res.data?.coupons) {
       setCoupons(res.data.coupons);
       flashNotice(`${c.code} ${!c.active ? 'activated' : 'paused'}`);
@@ -239,6 +262,10 @@ export function AdminPreviewPage({
 
   const handleStageUpdate = async (orderId: string, stageIndex: number) => {
     const res = await sunfloraApi.updateOrderStage(orderId, stageIndex);
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
     if (res.ok && res.data?.order) {
       setOrders((prev) =>
         prev.map((o) => (o.orderId === orderId ? res.data!.order : o))
@@ -254,33 +281,57 @@ export function AdminPreviewPage({
       sameDayEligible?: boolean;
     }
   ) => {
-    onUpdateProduct(id, patch);
-    await sunfloraApi.adminUpdateProduct(id, {
+    const res = await sunfloraApi.adminUpdateProduct(id, {
       ...patch,
       mrp: 'mrp' in patch ? (patch.mrp ?? null) : undefined,
     });
-    flashNotice('Catalog saved to server');
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
+    if (res.ok) {
+      onUpdateProduct(id, patch);
+      flashNotice('Catalog saved to server');
+    }
   };
 
   const handleZoneToggle = async (pincode: string, currentSameDay: boolean) => {
-    onToggleZoneSameDay(pincode);
-    await sunfloraApi.adminToggleZone(pincode, !currentSameDay);
-    flashNotice(`PIN ${pincode} updated`);
+    const res = await sunfloraApi.adminToggleZone(pincode, !currentSameDay);
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
+    if (res.ok) {
+      onToggleZoneSameDay(pincode);
+      flashNotice(`PIN ${pincode} updated`);
+    }
   };
 
   const handleAnnouncementSave = async () => {
     const trimmed = announcementDraft.trim();
     if (!trimmed) return;
-    onUpdateAnnouncement(trimmed);
     const res = await sunfloraApi.adminUpdateAnnouncement(trimmed);
-    if (res.ok) flashNotice('Announcement updated live');
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
+    if (res.ok) {
+      onUpdateAnnouncement(trimmed);
+      flashNotice('Announcement updated live');
+    }
   };
 
   const handleReset = async () => {
-    onResetDefaults();
-    await sunfloraApi.adminReset();
-    await loadOverview();
-    flashNotice('Catalog defaults restored');
+    const res = await sunfloraApi.adminReset();
+    if (res.status === 401 || res.status === 503) {
+      onUnauthorized?.();
+      return;
+    }
+    if (res.ok) {
+      onResetDefaults();
+      await loadOverview();
+      flashNotice('Catalog defaults restored');
+    }
   };
 
   const paidPct =
@@ -292,7 +343,7 @@ export function AdminPreviewPage({
       animate={{ opacity: 1 }}
       role="dialog"
       aria-modal="true"
-      aria-label="SUNFLORA Studio Console"
+      aria-label="SUNFLORA Admin Dashboard"
       className="fixed inset-0 z-50 flex h-screen w-screen flex-col bg-[#FBF6F3] text-[#2A1019]"
     >
       {/* Velvet Wine Command Bar */}
@@ -309,11 +360,16 @@ export function AdminPreviewPage({
             </button>
             <span className="h-4 w-px bg-white/20" />
             <span className="font-editorial text-[22px] text-white">
-              Studio <span className="italic text-[#F6D68B]">Console</span>
+              Admin <span className="italic text-[#F6D68B]">Dashboard</span>
             </span>
+            {adminEmail && (
+              <span className="hidden rounded-full border border-white/18 bg-white/8 px-3 py-1 text-[10.5px] font-medium text-[#E9CEB7] md:inline-flex">
+                {adminEmail}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <AnimatePresence>
               {savedNotice && (
                 <motion.span
@@ -332,16 +388,26 @@ export function AdminPreviewPage({
               className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/6 px-3.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/14"
             >
               <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
+              <span className="hidden sm:inline">Refresh</span>
             </button>
             <button
               type="button"
               onClick={() => void handleReset()}
-              className="hidden items-center gap-1.5 rounded-full border border-[#F6D68B]/40 px-3.5 py-1.5 text-[11px] font-medium text-[#F6D68B] hover:bg-white/10 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full border border-[#F6D68B]/40 px-3.5 py-1.5 text-[11px] font-medium text-[#F6D68B] hover:bg-white/10 lg:inline-flex"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Reset Catalog</span>
             </button>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#F6D68B]/45 bg-[#F6D68B]/15 px-3.5 py-1.5 text-[11px] font-semibold text-[#F6D68B] transition-colors hover:bg-[#F6D68B] hover:text-[#2A0511]"
+              >
+                <LogOut className="h-3 w-3" />
+                <span>Logout</span>
+              </button>
+            )}
           </div>
         </div>
       </header>

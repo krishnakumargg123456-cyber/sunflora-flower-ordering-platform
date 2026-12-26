@@ -22,7 +22,7 @@ import { EditorialHomepage } from './components/editorial/EditorialHomepage';
 import { FloatingPetalsBackground } from './components/editorial/FloatingPetalsBackground';
 import { WebGLHeroStage } from './components/editorial/WebGLHeroStage';
 import { FlowerMenuModal } from './components/store/FlowerMenuModal';
-import { AdminPreviewPage } from './components/store/AdminPreviewPage';
+import { AdminPortal } from './components/admin/AdminPortal';
 import {
   GiftAssistantModal,
   InfoPoliciesModal,
@@ -43,6 +43,7 @@ import { CheckoutSlide } from './components/store/CheckoutSlide';
 import { AuthenticateWithRedirectCallback } from '@clerk/react';
 import { useAuthContext } from './auth/AuthContext';
 import { sunfloraApi } from './lib/api';
+import { adminApi, type BannerDto, type HomepageConfigDto } from './lib/adminApi';
 import type { AccountTab, AuthRoute, SavedAddress } from './auth/types';
 import {
   AuthSuccessPage,
@@ -62,6 +63,12 @@ const STORAGE_PIN_KEY = 'sunflora_pin_v1';
 const STORAGE_ORDERS_KEY = 'sunflora_orders_v1';
 const STORAGE_CATALOG_KEY = 'sunflora_catalog_v7';
 const STORAGE_CITIES_KEY = 'sunflora_cities_v1';
+
+function isAdminUrl(): boolean {
+  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  const hash = window.location.hash.toLowerCase().replace(/^#\/?/, '');
+  return path === '/admin' || hash === 'admin' || hash.startsWith('admin/');
+}
 
 function parseAuthHash(hash: string): {
   route: AuthRoute;
@@ -227,7 +234,9 @@ export default function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [giftFinderOpen, setGiftFinderOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminUrl());
+  const [homepageConfig, setHomepageConfig] = useState<HomepageConfigDto | null>(null);
+  const [activeBanners, setActiveBanners] = useState<BannerDto[]>([]);
   const [infoTab, setInfoTab] = useState<InfoModalTab>(null);
   const [activeArticle, setActiveArticle] = useState<BlogArticle | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
@@ -284,15 +293,34 @@ export default function App() {
     [authLoaded, isSignedIn, setReturnTo]
   );
 
+  const openAdminPortal = useCallback(() => {
+    setAdminOpen(true);
+    if (!isAdminUrl()) {
+      window.history.pushState(null, '', '#admin');
+    }
+  }, []);
+
+  const closeAdminPortal = useCallback(() => {
+    setAdminOpen(false);
+    if (isAdminUrl()) {
+      window.history.replaceState(null, '', '/');
+    }
+  }, []);
+
   useEffect(() => {
-    const onHashChange = () => {
+    const syncRoutes = () => {
       const parsed = parseAuthHash(window.location.hash);
       setSsoCallback(parsed.ssoCallback);
       setAuthRoute(parsed.route);
       setAccountTab(parsed.tab);
+      setAdminOpen(isAdminUrl());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncRoutes);
+    window.addEventListener('popstate', syncRoutes);
+    return () => {
+      window.removeEventListener('hashchange', syncRoutes);
+      window.removeEventListener('popstate', syncRoutes);
+    };
   }, []);
 
   // Protect account route once auth finishes loading
@@ -321,35 +349,34 @@ export default function App() {
     [isSignedIn, clerkConfigured, setPendingFeatureLabel, setReturnTo, navigateAuth]
   );
 
-  // Hydrate latest catalog & city/zone overrides from SUNFLORA Express backend
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const [prodRes, cityRes] = await Promise.all([
-        sunfloraApi.getProducts({}),
-        sunfloraApi.getCities(),
-      ]);
-      if (cancelled) return;
-      if (prodRes.ok && prodRes.data?.products && prodRes.data.products.length > 0) {
-        setCatalogProducts((prev) => {
-          const serverMap = new Map(prodRes.data!.products.map((p) => [p.id, p]));
-          return prev.map((local) => serverMap.get(local.id) ?? local);
-        });
-      }
-      if (cityRes.ok && cityRes.data?.cities && cityRes.data.cities.length > 0) {
-        setCityRegistry(cityRes.data.cities);
-        setSelectedPinZone((prev) => {
-          const c = cityRes.data!.cities[0];
-          if (!c) return prev;
-          if (!prev) return getDefaultZoneForCity(c);
-          return c.deliveryZones.find((z) => z.pincode === prev.pincode) ?? getDefaultZoneForCity(c);
-        });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  // Hydrate & live-sync catalog, cities, and homepage CMS from SUNFLORA Express/MongoDB backend
+  const refreshStorefrontFromServer = useCallback(async () => {
+    const [prodRes, cityRes, hpRes] = await Promise.all([
+      sunfloraApi.getProducts({}),
+      sunfloraApi.getCities(),
+      adminApi.getPublicHomepage(),
+    ]);
+    if (prodRes.ok && prodRes.data?.products && prodRes.data.products.length > 0) {
+      setCatalogProducts(prodRes.data.products);
+    }
+    if (cityRes.ok && cityRes.data?.cities && cityRes.data.cities.length > 0) {
+      setCityRegistry(cityRes.data.cities);
+      setSelectedPinZone((prev) => {
+        const c = cityRes.data!.cities[0];
+        if (!c) return prev;
+        if (!prev) return getDefaultZoneForCity(c);
+        return c.deliveryZones.find((z) => z.pincode === prev.pincode) ?? getDefaultZoneForCity(c);
+      });
+    }
+    if (hpRes.ok && hpRes.data) {
+      setHomepageConfig(hpRes.data.homepage);
+      setActiveBanners(hpRes.data.banners);
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshStorefrontFromServer();
+  }, [refreshStorefrontFromServer]);
 
   // Sync wishlist, orders & diary from SUNFLORA Express backend when authenticated
   useEffect(() => {
@@ -761,6 +788,8 @@ export default function App() {
               wishlistIds={wishlistIds}
               selectedPinZone={selectedPinZone}
               orderCount={demoOrders.length}
+              homepageConfig={homepageConfig}
+              activeBanners={activeBanners}
               onSelectCity={handleSelectCity}
               onSelectPinZone={setSelectedPinZone}
               onOpenMenu={(opts) =>
@@ -778,9 +807,7 @@ export default function App() {
               onOpenBag={() =>
                 requireAuthFor('Shopping Bag', () => setCartOpen(true))
               }
-              onOpenAdmin={() =>
-                requireAuthFor('Admin Preview', () => setAdminOpen(true))
-              }
+              onOpenAdmin={openAdminPortal}
               onOpenInfo={(tab) => setInfoTab(tab)}
               onOpenArticle={(article) => setActiveArticle(article)}
               onSelectProduct={(p) =>
@@ -968,15 +995,11 @@ export default function App() {
           onClose={() => setActiveArticle(null)}
         />
 
-        <AdminPreviewPage
+        <AdminPortal
           open={adminOpen}
           activeCity={activeCity}
-          products={catalogProducts}
-          onClose={() => setAdminOpen(false)}
-          onUpdateProduct={handleAdminUpdateProduct}
-          onToggleZoneSameDay={handleAdminToggleZone}
-          onUpdateAnnouncement={handleAdminUpdateAnnouncement}
-          onResetDefaults={handleAdminReset}
+          onClose={closeAdminPortal}
+          onStorefrontSync={refreshStorefrontFromServer}
         />
 
         {/* Clerk SSO Redirect Callback Handler */}

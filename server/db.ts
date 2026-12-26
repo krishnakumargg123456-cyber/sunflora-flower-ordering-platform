@@ -4,9 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { MongoClient, type Db, type AnyBulkWriteOperation, type Document } from 'mongodb';
 import {
   buildPaymentFromOrder,
+  buildSeedBanners,
   buildSeedCategories,
   buildSeedCoupons,
   buildSeedDeliverySlots,
+  buildSeedDeliveryStaff,
+  buildSeedHomepage,
   buildSeedInventory,
   buildSeedProducts,
   DEFAULT_STORE_SETTINGS,
@@ -45,8 +48,17 @@ export interface StoredProfile {
   updatedAt: string;
 }
 
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  mrp?: number | null;
+  stock?: number;
+}
+
 export interface StoredProductDoc {
   id: string;
+  slug?: string;
   name: string;
   flowerName: string;
   category: string;
@@ -54,8 +66,24 @@ export interface StoredProductDoc {
   price: number;
   mrp: number | null;
   image: string;
+  galleryImages?: string[];
   description: string;
+  shortDescription?: string;
   stemType: string;
+  flowerType?: string;
+  flowerColor?: string;
+  stemCount?: string;
+  bouquetSize?: string;
+  variants?: ProductVariant[];
+  freshnessInfo?: string;
+  status?: 'published' | 'draft' | 'archived';
+  isFeatured?: boolean;
+  isBestseller?: boolean;
+  isNewArrival?: boolean;
+  sourceLabel?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  isCustom?: boolean;
   occasions: string[];
   tags: string[];
   rating: number;
@@ -65,11 +93,118 @@ export interface StoredProductDoc {
   updatedAt: string;
 }
 
-export interface StoredCategory {
+export interface StoredPriceHistory {
+  id: string;
+  productId: string;
+  productName: string;
+  oldPrice: number;
+  newPrice: number;
+  oldMrp: number | null;
+  newMrp: number | null;
+  reason: string;
+  adminEmail: string;
+  changedAt: string;
+}
+
+export interface StoredActivityLog {
+  id: string;
+  adminEmail: string;
+  action: string;
+  module: string;
+  recordId: string;
+  summary: string;
+  timestamp: string;
+}
+
+export interface StoredBanner {
   id: string;
   title: string;
   subtitle: string;
+  image: string;
+  ctaText: string;
+  ctaTarget: string;
+  active: boolean;
+  order: number;
+  updatedAt: string;
+}
+
+export interface HomepageSectionConfig {
+  id: string;
+  key: string;
+  title: string;
+  visible: boolean;
+  order: number;
+}
+
+export interface StoredHomepageConfig {
+  announcementBar: string;
+  heroBadge: string;
+  heroHeading: string;
+  heroSubtitle: string;
+  heroCtaText: string;
+  heroCtaTarget: string;
+  heroImage: string;
+  featuredProductIds: string[];
+  sections: HomepageSectionConfig[];
+  updatedAt: string;
+}
+
+export interface StoredCustomOrder {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  eventType: string;
+  eventDate: string;
+  budget: number;
+  palette: string;
+  notes: string;
+  quoteAmount?: number | null;
+  status: 'pending' | 'quoted' | 'accepted' | 'rejected' | 'converted';
+  linkedOrderId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredDeliveryStaff {
+  id: string;
+  name: string;
+  phone: string;
+  activeZones: string[];
+  active: boolean;
+}
+
+export interface StoredDeliveryRecord {
+  orderId: string;
+  staffId?: string;
+  staffName: string;
+  staffPhone: string;
+  status: 'unassigned' | 'assigned' | 'picked_up' | 'out_for_delivery' | 'delivered' | 'failed';
+  note?: string;
+  assignedAt: string;
+  updatedAt: string;
+}
+
+export interface StoredRefund {
+  id: string;
+  orderId: string;
+  paymentId?: string;
+  amount: number;
+  reason: string;
+  status: 'requested' | 'processed' | 'rejected';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredCategory {
+  id: string;
+  slug?: string;
+  title: string;
+  subtitle: string;
   eyebrow: string;
+  image?: string;
+  seoTitle?: string;
+  seoDescription?: string;
   order: number;
   active: boolean;
   productCount: number;
@@ -91,6 +226,9 @@ export interface StoredInventoryItem {
   reservedQty: number;
   lowStockThreshold: number;
   inStock: boolean;
+  freshnessStatus?: 'fresh' | 'monitor' | 'expiring';
+  expiryDate?: string | null;
+  wastageCount?: number;
   lastRestockedAt: string;
   updatedAt: string;
   history: StoredInventoryEvent[];
@@ -102,6 +240,10 @@ export interface StoredCoupon {
   value: number;
   minOrder: number;
   maxDiscount: number;
+  usageLimit?: number | null;
+  perCustomerLimit?: number | null;
+  firstOrderOnly?: boolean;
+  startDate?: string | null;
   active: boolean;
   description: string;
   usedCount: number;
@@ -291,6 +433,8 @@ export interface StoredContactMessage {
   message: string;
   createdAt: string;
   status: 'open' | 'replied' | 'resolved';
+  adminReply?: string;
+  repliedAt?: string;
 }
 
 export interface StoredReview {
@@ -302,6 +446,9 @@ export interface StoredReview {
   text: string;
   verified: boolean;
   userId?: string;
+  status?: 'published' | 'hidden' | 'pending';
+  adminReply?: string;
+  repliedAt?: string;
   createdAt: string;
 }
 
@@ -334,6 +481,14 @@ export interface SunfloraDatabase {
   storeSettings: StoreSettingsDoc;
   notifications: StoredNotification[];
   // Supporting app collections & overrides
+  priceHistory: StoredPriceHistory[];
+  activityLogs: StoredActivityLog[];
+  homepage: StoredHomepageConfig;
+  banners: StoredBanner[];
+  customOrders: StoredCustomOrder[];
+  deliveryStaff: StoredDeliveryStaff[];
+  deliveries: Record<string, StoredDeliveryRecord>;
+  refunds: StoredRefund[];
   reminders: Record<string, StoredReminder[]>;
   wishlist: Record<string, string[]>;
   diary: Record<string, StoredDiaryNote[]>;
@@ -365,6 +520,11 @@ export interface StorageStatus {
     deliverySlots: number;
     settings: number;
     notifications: number;
+    priceHistory?: number;
+    activityLogs?: number;
+    banners?: number;
+    customOrders?: number;
+    refunds?: number;
   };
   error: string | null;
 }
@@ -383,6 +543,14 @@ export const COLLECTIONS = {
   deliverySlots: 'deliverySlots',
   settings: 'settings',
   notifications: 'notifications',
+  // Extended connected Admin Control Center collections
+  priceHistory: 'priceHistory',
+  activityLogs: 'activityLogs',
+  banners: 'banners',
+  customOrders: 'customOrders',
+  deliveryStaff: 'deliveryStaff',
+  deliveries: 'deliveries',
+  refunds: 'refunds',
   // Additional collections used by Studio & Account features
   reminders: 'reminders',
   wishlist: 'wishlist',
@@ -411,6 +579,14 @@ function createSeededEmptyDb(): SunfloraDatabase {
     deliverySlots: buildSeedDeliverySlots(),
     storeSettings: { ...DEFAULT_STORE_SETTINGS },
     notifications: [],
+    priceHistory: [],
+    activityLogs: [],
+    homepage: buildSeedHomepage(),
+    banners: buildSeedBanners(),
+    customOrders: [],
+    deliveryStaff: buildSeedDeliveryStaff(),
+    deliveries: {},
+    refunds: [],
     reminders: {},
     wishlist: {},
     diary: {},
@@ -478,6 +654,20 @@ function ensureSeeds(db: SunfloraDatabase): SunfloraDatabase {
   if (!Array.isArray(db.notifications)) {
     db.notifications = [];
   }
+  if (!Array.isArray(db.priceHistory)) db.priceHistory = [];
+  if (!Array.isArray(db.activityLogs)) db.activityLogs = [];
+  if (!db.homepage || !db.homepage.heroHeading) db.homepage = buildSeedHomepage();
+  if (!Array.isArray(db.banners) || db.banners.length === 0) db.banners = buildSeedBanners();
+  if (!Array.isArray(db.customOrders)) db.customOrders = [];
+  if (!Array.isArray(db.deliveryStaff) || db.deliveryStaff.length === 0) db.deliveryStaff = buildSeedDeliveryStaff();
+  if (!db.deliveries || typeof db.deliveries !== 'object') db.deliveries = {};
+  if (!Array.isArray(db.refunds)) db.refunds = [];
+  for (const p of db.products) {
+    if (!p.slug) p.slug = p.id;
+    if (!p.status) p.status = 'published';
+    if (!Array.isArray(p.galleryImages) || p.galleryImages.length === 0) p.galleryImages = [p.image];
+    if (!Array.isArray(p.variants)) p.variants = [];
+  }
   // Ensure every existing user profile carries clerkId & role
   for (const [uid, profile] of Object.entries(db.profiles)) {
     if (!profile.clerkId) profile.clerkId = uid;
@@ -514,6 +704,14 @@ function normalizeDb(parsed: Partial<SunfloraDatabase>): SunfloraDatabase {
         : base.deliverySlots,
     storeSettings: parsed.storeSettings ?? base.storeSettings,
     notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+    priceHistory: Array.isArray(parsed.priceHistory) ? parsed.priceHistory : [],
+    activityLogs: Array.isArray(parsed.activityLogs) ? parsed.activityLogs : [],
+    homepage: parsed.homepage ?? base.homepage,
+    banners: Array.isArray(parsed.banners) ? parsed.banners : base.banners,
+    customOrders: Array.isArray(parsed.customOrders) ? parsed.customOrders : [],
+    deliveryStaff: Array.isArray(parsed.deliveryStaff) ? parsed.deliveryStaff : base.deliveryStaff,
+    deliveries: parsed.deliveries ?? {},
+    refunds: Array.isArray(parsed.refunds) ? parsed.refunds : [],
     reminders: parsed.reminders ?? {},
     wishlist: parsed.wishlist ?? {},
     diary: parsed.diary ?? {},
@@ -606,6 +804,14 @@ async function ensureIndexes(db: Db): Promise<void> {
     db.collection(COLLECTIONS.newsletter).createIndex({ email: 1 }, { unique: true }),
     db.collection(COLLECTIONS.customBouquets).createIndex({ id: 1 }, { unique: true }),
     db.collection(COLLECTIONS.contacts).createIndex({ ticketId: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.priceHistory).createIndex({ id: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.priceHistory).createIndex({ productId: 1, changedAt: -1 }),
+    db.collection(COLLECTIONS.activityLogs).createIndex({ id: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.banners).createIndex({ id: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.customOrders).createIndex({ id: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.deliveryStaff).createIndex({ id: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.deliveries).createIndex({ orderId: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.refunds).createIndex({ id: 1 }, { unique: true }),
   ]);
 }
 
@@ -725,7 +931,9 @@ async function loadFromMongo(db: Db): Promise<SunfloraDatabase> {
 
   for (const doc of settingDocs) {
     const key = String(doc._id);
-    if (key === 'storeConfig' && doc.value && typeof doc.value === 'object') {
+    if (key === 'homepageConfig' && doc.value && typeof doc.value === 'object') {
+      out.homepage = doc.value as StoredHomepageConfig;
+    } else if (key === 'storeConfig' && doc.value && typeof doc.value === 'object') {
       out.storeSettings = doc.value as StoreSettingsDoc;
     } else if (key === 'catalogOverrides' && doc.value && typeof doc.value === 'object') {
       out.catalogOverrides = doc.value as Record<string, ProductOverride>;
@@ -735,6 +943,35 @@ async function loadFromMongo(db: Db): Promise<SunfloraDatabase> {
       out.announcementOverride = typeof doc.value === 'string' ? doc.value : null;
     }
   }
+
+  const [
+    priceHistoryDocs,
+    activityLogDocs,
+    bannerDocs,
+    customOrderDocs,
+    staffDocs,
+    deliveryDocs,
+    refundDocs,
+  ] = await Promise.all([
+    db.collection(COLLECTIONS.priceHistory).find({}).sort({ changedAt: -1 }).toArray(),
+    db.collection(COLLECTIONS.activityLogs).find({}).sort({ timestamp: -1 }).toArray(),
+    db.collection(COLLECTIONS.banners).find({}).sort({ order: 1 }).toArray(),
+    db.collection(COLLECTIONS.customOrders).find({}).sort({ createdAt: -1 }).toArray(),
+    db.collection(COLLECTIONS.deliveryStaff).find({}).toArray(),
+    db.collection(COLLECTIONS.deliveries).find({}).toArray(),
+    db.collection(COLLECTIONS.refunds).find({}).sort({ createdAt: -1 }).toArray(),
+  ]);
+  out.priceHistory = priceHistoryDocs.map((d) => stripMongoId(d) as unknown as StoredPriceHistory);
+  out.activityLogs = activityLogDocs.map((d) => stripMongoId(d) as unknown as StoredActivityLog);
+  out.banners = bannerDocs.map((d) => stripMongoId(d) as unknown as StoredBanner);
+  out.customOrders = customOrderDocs.map((d) => stripMongoId(d) as unknown as StoredCustomOrder);
+  out.deliveryStaff = staffDocs.map((d) => stripMongoId(d) as unknown as StoredDeliveryStaff);
+  out.deliveries = {};
+  for (const raw of deliveryDocs) {
+    const clean = stripMongoId(raw) as unknown as StoredDeliveryRecord;
+    if (clean.orderId) out.deliveries[clean.orderId] = clean;
+  }
+  out.refunds = refundDocs.map((d) => stripMongoId(d) as unknown as StoredRefund);
 
   return normalizeDb(out);
 }
@@ -918,7 +1155,50 @@ async function syncDiffToMongo(
     );
   }
 
+  if (changed(next.priceHistory, prev?.priceHistory)) {
+    tasks.push(
+      replaceCollectionDocs(db, COLLECTIONS.priceHistory, 'id', next.priceHistory, pruneMissing)
+    );
+  }
+
+  if (changed(next.activityLogs, prev?.activityLogs)) {
+    tasks.push(
+      replaceCollectionDocs(db, COLLECTIONS.activityLogs, 'id', next.activityLogs, pruneMissing)
+    );
+  }
+
+  if (changed(next.banners, prev?.banners)) {
+    tasks.push(
+      replaceCollectionDocs(db, COLLECTIONS.banners, 'id', next.banners, pruneMissing)
+    );
+  }
+
+  if (changed(next.customOrders, prev?.customOrders)) {
+    tasks.push(
+      replaceCollectionDocs(db, COLLECTIONS.customOrders, 'id', next.customOrders, pruneMissing)
+    );
+  }
+
+  if (changed(next.deliveryStaff, prev?.deliveryStaff)) {
+    tasks.push(
+      replaceCollectionDocs(db, COLLECTIONS.deliveryStaff, 'id', next.deliveryStaff, pruneMissing)
+    );
+  }
+
+  if (changed(next.deliveries, prev?.deliveries)) {
+    tasks.push(
+      replaceCollectionDocs(db, COLLECTIONS.deliveries, 'orderId', Object.values(next.deliveries), pruneMissing)
+    );
+  }
+
+  if (changed(next.refunds, prev?.refunds)) {
+    tasks.push(
+      replaceCollectionDocs(db, COLLECTIONS.refunds, 'id', next.refunds, pruneMissing)
+    );
+  }
+
   if (
+    changed(next.homepage, prev?.homepage) ||
     changed(next.storeSettings, prev?.storeSettings) ||
     changed(next.catalogOverrides, prev?.catalogOverrides) ||
     changed(next.zoneOverrides, prev?.zoneOverrides) ||
@@ -927,6 +1207,13 @@ async function syncDiffToMongo(
     tasks.push(
       db.collection<{ _id: string; value: unknown }>(COLLECTIONS.settings).bulkWrite(
         [
+          {
+            replaceOne: {
+              filter: { _id: 'homepageConfig' },
+              replacement: { value: next.homepage },
+              upsert: true,
+            },
+          },
           {
             replaceOne: {
               filter: { _id: 'storeConfig' },
@@ -1138,8 +1425,13 @@ export function getStorageStatus(): StorageStatus {
       coupons: db.coupons.length,
       reviews: db.reviews.length,
       deliverySlots: db.deliverySlots.length,
-      settings: 4,
+      settings: 5,
       notifications: db.notifications.length,
+      priceHistory: db.priceHistory.length,
+      activityLogs: db.activityLogs.length,
+      banners: db.banners.length,
+      customOrders: db.customOrders.length,
+      refunds: db.refunds.length,
     },
     error: lastError,
   };

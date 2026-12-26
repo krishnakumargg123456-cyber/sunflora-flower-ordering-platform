@@ -116,6 +116,12 @@ export interface UserDirectoryRecord {
   updatedAt: string;
 }
 
+export interface AdminSessionInfo {
+  email: string;
+  role: 'owner_admin';
+  expiresAt: string;
+}
+
 export interface ApiHealthResponse {
   ok: boolean;
   service: string;
@@ -124,6 +130,7 @@ export interface ApiHealthResponse {
   productsCount: number;
   clerkConfigured: boolean;
   clerkBackendReady: boolean;
+  adminConfigured?: boolean;
   razorpayConfigured?: boolean;
   razorpayMode?: 'live' | 'test' | 'unconfigured';
   geminiConfigured: boolean;
@@ -237,6 +244,7 @@ async function apiRequest<T>(
     }
     const res = await fetch(`${API_BASE}${path}`, {
       ...options,
+      credentials: 'include',
       headers,
     });
     const text = await res.text();
@@ -575,6 +583,26 @@ export const sunfloraApi = {
       { method: 'POST' },
       token
     ),
+
+  adminAuthMe: () =>
+    apiRequest<{
+      ok: boolean;
+      configured: boolean;
+      authenticated: boolean;
+      admin: AdminSessionInfo | null;
+    }>('/admin/auth/me'),
+
+  adminAuthLogin: (email: string, password: string) =>
+    apiRequest<{
+      ok: boolean;
+      admin: AdminSessionInfo;
+    }>('/admin/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  adminAuthLogout: () =>
+    apiRequest<{ ok: boolean }>('/admin/auth/logout', { method: 'POST' }),
 
   getAdminOverview: () =>
     apiRequest<{

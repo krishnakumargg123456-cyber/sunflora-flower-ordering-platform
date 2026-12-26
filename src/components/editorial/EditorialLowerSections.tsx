@@ -12,6 +12,7 @@ import {
   Gift,
   Headphones,
   Heart,
+  Lock,
   PackageCheck,
   PenTool,
   ShieldCheck,
@@ -955,15 +956,6 @@ export function EditorialLowerSections({
                     Delivery, Cancellation &amp; Policies
                   </button>
                 </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenAdmin}
-                    className="text-[#E9CEB7] underline underline-offset-4 hover:text-white"
-                  >
-                    Studio Console
-                  </button>
-                </li>
               </ul>
             </div>
           </div>
@@ -976,14 +968,25 @@ export function EditorialLowerSections({
                 UPI · Card · Netbanking · Cash on Delivery
               </span>
             </div>
-            <button
-              type="button"
-              onClick={onOpenShowcase}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E9CEB7]/30 px-4 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-[#E9CEB7] uppercase transition-colors hover:border-[#F6D68B] hover:bg-white/10 hover:text-white"
-            >
-              <span>Back to Top</span>
-              <ArrowUp className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenShowcase}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E9CEB7]/30 px-4 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-[#E9CEB7] uppercase transition-colors hover:border-[#F6D68B] hover:bg-white/10 hover:text-white"
+              >
+                <span>Back to Top</span>
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                aria-label="Private Admin Login"
+                title="Private Admin Login"
+                className="group flex h-8 w-8 items-center justify-center rounded-full border border-[#E9CEB7]/28 bg-white/5 text-[#E9CEB7]/75 transition-all hover:scale-105 hover:border-[#F6D68B] hover:bg-[#450D20] hover:text-[#F6D68B]"
+              >
+                <Lock className="h-3.5 w-3.5 transition-transform group-hover:scale-110" strokeWidth={1.9} />
+              </button>
+            </div>
           </div>
         </div>
       </footer>
