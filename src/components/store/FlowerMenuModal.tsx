@@ -3,7 +3,10 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  Check,
   Flower2,
+  Gift,
   Heart,
   MapPin,
   Minus,
@@ -12,11 +15,13 @@ import {
   ShoppingBag,
   Sparkles,
   Star,
+  Truck,
   X,
 } from 'lucide-react';
 import { getSellerById, resolveDeliveryLabel } from '../../data/cities';
 import {
   FLOWER_MENU_SECTIONS,
+  OCCASIONS_LIST,
   type CartItem,
   type CityConfig,
   type MenuSectionId,
@@ -43,6 +48,8 @@ interface FlowerMenuModalProps {
   onOpenLocation: () => void;
   onOpenBag: () => void;
   onOpenBuilder: () => void;
+  onOpenGiftFinder?: () => void;
+  onOpenInfo?: (tab: 'about' | 'contact' | 'policies') => void;
   onSelectProduct: (product: StoreProduct) => void;
   onToggleWishlist: (productId: string) => void;
   onQuickAdd: (product: StoreProduct) => void;
@@ -116,6 +123,7 @@ const COLOR_FILTERS: { id: ColorFilter; label: string; dotHex?: string }[] = [
 
 const ARCH_HERO_CARDS = [
   {
+    id: 'single-crimson-rose',
     src: '/src/assets/images/single_red_rose_stem.jpg',
     label: 'Crimson Rose',
     tag: '1 Stem · ₹149',
@@ -123,6 +131,7 @@ const ARCH_HERO_CARDS = [
     delay: 0.08,
   },
   {
+    id: 'double-blush-cream-peonies',
     src: '/src/assets/images/double_peony_pair.jpg',
     label: 'Peony Duo',
     tag: '2 Stems · ₹549',
@@ -130,6 +139,7 @@ const ARCH_HERO_CARDS = [
     delay: 0.16,
   },
   {
+    id: 'single-pink-lotus',
     src: '/src/assets/images/single_pink_lotus_stem.jpg',
     label: 'Sacred Lotus',
     tag: '1 Stem · ₹199',
@@ -233,6 +243,8 @@ export function FlowerMenuModal({
   onOpenLocation,
   onOpenBag,
   onOpenBuilder,
+  onOpenGiftFinder,
+  onOpenInfo,
   onSelectProduct,
   onToggleWishlist,
   onQuickAdd,
@@ -246,6 +258,8 @@ export function FlowerMenuModal({
   const [sameDayOnly, setSameDayOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating'>('featured');
   const [burstMap, setBurstMap] = useState<Record<string, number>>({});
+  const [recentAddedId, setRecentAddedId] = useState<string | null>(null);
+  const [scrollRatio, setScrollRatio] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -293,7 +307,18 @@ export function FlowerMenuModal({
 
   const handleAddWithPetals = (product: StoreProduct) => {
     setBurstMap((prev) => ({ ...prev, [product.id]: (prev[product.id] ?? 0) + 1 }));
+    setRecentAddedId(product.id);
+    window.setTimeout(() => {
+      setRecentAddedId((curr) => (curr === product.id ? null : curr));
+    }, 900);
     onQuickAdd(product);
+  };
+
+  const handleShopScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    setScrollRatio(maxScroll > 0 ? Math.min(1, Math.max(0, el.scrollTop / maxScroll)) : 0);
   };
 
   const sectionCounts = useMemo(() => {
@@ -311,6 +336,11 @@ export function FlowerMenuModal({
     }
     return map;
   }, [products]);
+
+  const sameDayCount = useMemo(
+    () => products.filter((p) => p.cityAvailability[activeCity.id]?.sameDayEligible).length,
+    [products, activeCity.id]
+  );
 
   const startingPrice = useMemo(() => {
     if (products.length === 0) return 99;
@@ -411,6 +441,11 @@ export function FlowerMenuModal({
 
       {/* Solid-Frosted Luxury Atelier Header (zero bleed-through) */}
       <header className="relative z-30 shrink-0 border-b border-[#C89D7C]/28 bg-[#FBF6F3]/98 backdrop-blur-xl">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-[#8C1D40] via-[#C89D7C] to-[#F6D68B] transition-transform duration-100"
+          style={{ transform: `scaleX(${scrollRatio})` }}
+        />
         <div className="mx-auto flex h-16 max-w-[1480px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-14">
           <div className="flex min-w-0 items-center gap-4">
             <button
@@ -518,7 +553,11 @@ export function FlowerMenuModal({
       </header>
 
       {/* Main Scrollable Boutique World */}
-      <div ref={scrollRef} className="relative z-10 flex-1 overflow-y-auto scroll-smooth">
+      <div
+        ref={scrollRef}
+        onScroll={handleShopScroll}
+        className="atelier-scroll relative z-10 flex-1 overflow-y-auto scroll-smooth"
+      >
         {/* 1. Velvet Wine-Noir Cinematic Editorial Hero */}
         <section className="relative overflow-hidden bg-gradient-to-br from-[#20040D] via-[#3F0B1D] to-[#681632] text-[#FBF6F3]">
           <div className="pointer-events-none absolute -left-24 top-0 h-96 w-96 rounded-full bg-[#C89D7C]/20 blur-3xl" />
@@ -558,34 +597,34 @@ export function FlowerMenuModal({
                   clearly named and framed in full.
                 </p>
 
-                <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-2 border-y border-[#E6C5AC]/20 py-4 text-[11px] tracking-[0.12em] text-[#F2DCE3] uppercase">
+                <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-2 border-y border-[#E6C5AC]/22 py-4 text-[11px] tracking-[0.12em] text-[#F2DCE3] uppercase">
                   <span>
-                    <strong className="font-editorial mr-1.5 text-[22px] font-normal text-white tabular-nums">
+                    <strong className="font-editorial mr-1.5 text-[23px] font-normal text-white tabular-nums">
                       {products.length}
                     </strong>
                     Creations
                   </span>
                   <span>
-                    <strong className="font-editorial mr-1.5 text-[22px] font-normal text-white tabular-nums">
+                    <strong className="font-editorial mr-1.5 text-[23px] font-normal text-white tabular-nums">
                       {formatCounts.single ?? 0}
                     </strong>
                     Single Stems
                   </span>
                   <span>
-                    <strong className="font-editorial mr-1.5 text-[22px] font-normal text-white tabular-nums">
+                    <strong className="font-editorial mr-1.5 text-[23px] font-normal text-white tabular-nums">
                       {formatCounts.double ?? 0}
                     </strong>
-                    Double Sets
+                    Double Duos
                   </span>
                   <span>
                     From{' '}
-                    <strong className="font-editorial ml-1 text-[22px] font-normal text-[#E9CEB7] tabular-nums">
+                    <strong className="font-editorial ml-1 text-[23px] font-normal text-[#F6D68B] tabular-nums">
                       ₹{startingPrice}
                     </strong>
                   </span>
                 </div>
 
-                <div className="mt-7 flex flex-wrap items-center gap-3.5">
+                <div className="mt-8 flex flex-wrap items-center gap-3.5">
                   <button
                     type="button"
                     onClick={() => handleSelectFormat('single')}
@@ -600,7 +639,7 @@ export function FlowerMenuModal({
                       onClose();
                       onOpenBuilder();
                     }}
-                    className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[#E9CEB7]/50 bg-white/8 px-7 text-[11px] font-semibold tracking-[0.14em] text-[#FBF6F3] uppercase backdrop-blur-sm transition-all hover:border-[#E9CEB7] hover:bg-white/16"
+                    className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[#E9CEB7]/50 bg-white/8 px-6 text-[11px] font-semibold tracking-[0.14em] text-[#FBF6F3] uppercase backdrop-blur-sm transition-all hover:border-[#E9CEB7] hover:bg-white/16"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-[#E9CEB7]" />
                     <span>Design Your Bunch</span>
@@ -608,42 +647,49 @@ export function FlowerMenuModal({
                 </div>
               </motion.div>
 
-              {/* Grand Cathedral Arch Showcase */}
+              {/* Grand Cathedral Arch Showcase — Clickable to inspect exact stem */}
               <div className="hidden items-center justify-end gap-5 lg:col-span-6 lg:flex">
-                {ARCH_HERO_CARDS.map((card, idx) => (
-                  <motion.div
-                    key={card.label}
-                    initial={{ opacity: 0, y: 34 }}
-                    animate={{
-                      opacity: 1,
-                      y: [0, idx % 2 === 0 ? -8 : 8, 0],
-                    }}
-                    transition={{
-                      opacity: { duration: 0.7, delay: card.delay },
-                      y: { duration: 6 + idx, repeat: Infinity, ease: 'easeInOut' },
-                    }}
-                    className={`group shrink-0 ${card.className}`}
-                  >
-                    <div className="overflow-hidden rounded-t-[999px] rounded-b-xl bg-gradient-to-b from-[#FFFFFF] to-[#F3E9E5] p-2 shadow-[0_34px_60px_-22px_rgba(0,0,0,0.72)] ring-1 ring-[#E9CEB7]/55">
-                      <div className="aspect-[4/4.3] overflow-hidden rounded-t-[999px] rounded-b-md bg-gradient-to-b from-[#F4EEEC] to-[#E6DCD6]">
-                        <img
-                          src={card.src}
-                          alt={card.label}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-contain p-1 transition-transform duration-700 group-hover:scale-105"
-                        />
+                {ARCH_HERO_CARDS.map((card, idx) => {
+                  const target = products.find((p) => p.id === card.id);
+                  return (
+                    <motion.button
+                      key={card.label}
+                      type="button"
+                      onClick={() => {
+                        if (target) onSelectProduct(target);
+                      }}
+                      initial={{ opacity: 0, y: 34 }}
+                      animate={{
+                        opacity: 1,
+                        y: [0, idx % 2 === 0 ? -8 : 8, 0],
+                      }}
+                      transition={{
+                        opacity: { duration: 0.7, delay: card.delay },
+                        y: { duration: 6 + idx, repeat: Infinity, ease: 'easeInOut' },
+                      }}
+                      className={`group shrink-0 text-left ${card.className}`}
+                    >
+                      <div className="overflow-hidden rounded-t-[999px] rounded-b-xl bg-gradient-to-b from-[#FFFFFF] to-[#F3E9E5] p-2 shadow-[0_34px_60px_-22px_rgba(0,0,0,0.72)] ring-1 ring-[#E9CEB7]/55 transition-shadow group-hover:ring-[#F6D68B]">
+                        <div className="aspect-[4/4.3] overflow-hidden rounded-t-[999px] rounded-b-md bg-gradient-to-b from-[#F4EEEC] to-[#E6DCD6]">
+                          <img
+                            src={card.src}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-contain p-1 transition-transform duration-700 group-hover:scale-105"
+                          />
+                        </div>
+                        <div className="px-2 py-3 text-center">
+                          <p className="font-editorial text-[15px] text-[#3A0A1A] group-hover:text-[#8C1D40]">
+                            {card.label}
+                          </p>
+                          <p className="mt-0.5 text-[9.5px] font-semibold tracking-[0.16em] text-[#9E6B4F] uppercase">
+                            {card.tag}
+                          </p>
+                        </div>
                       </div>
-                      <div className="px-2 py-3 text-center">
-                        <p className="font-editorial text-[15px] text-[#3A0A1A]">
-                          {card.label}
-                        </p>
-                        <p className="mt-0.5 text-[9.5px] font-semibold tracking-[0.16em] text-[#9E6B4F] uppercase">
-                          {card.tag}
-                        </p>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
+                    </motion.button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -709,6 +755,23 @@ export function FlowerMenuModal({
                   )}
                 </div>
 
+                <label className="sr-only" htmlFor="atelier-occasion">
+                  Filter by occasion
+                </label>
+                <select
+                  id="atelier-occasion"
+                  value={occasionFilter ?? ''}
+                  onChange={(e) => setOccasionFilter(e.target.value || null)}
+                  className="hidden h-8 rounded-full border border-[#C89D7C]/40 bg-white px-3 text-[11px] font-medium text-[#4A2230] focus:border-[#5B112A] focus:outline-none sm:block"
+                >
+                  <option value="">All Occasions</option>
+                  {OCCASIONS_LIST.map((occ) => (
+                    <option key={occ.id} value={occ.label}>
+                      {occ.label}
+                    </option>
+                  ))}
+                </select>
+
                 <label className="sr-only" htmlFor="atelier-sort">
                   Sort arrangements
                 </label>
@@ -764,41 +827,14 @@ export function FlowerMenuModal({
                 })}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
-                <div className="hidden items-center gap-1 xl:flex">
-                  {COLOR_FILTERS.map((cf) => {
-                    const active = colorFilter === cf.id;
-                    return (
-                      <button
-                        key={cf.id}
-                        type="button"
-                        title={cf.label}
-                        onClick={() => setColorFilter(cf.id)}
-                        className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[9.5px] font-medium transition-all ${
-                          active
-                            ? 'border-[#450D20] bg-[#450D20] text-white'
-                            : 'border-[#C89D7C]/35 bg-white text-[#5B112A]/85 hover:border-[#450D20]/45'
-                        }`}
-                      >
-                        {cf.dotHex && (
-                          <span
-                            className="h-2 w-2 rounded-full border border-[#5B112A]/25"
-                            style={{ backgroundColor: cf.dotHex }}
-                          />
-                        )}
-                        <span>{cf.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setSameDayOnly((v) => !v)}
-                  className={`h-6 whitespace-nowrap rounded-full border px-2.5 text-[9.5px] font-semibold tracking-[0.06em] uppercase transition-colors ${
+                  className={`h-6 whitespace-nowrap rounded-full border px-3 text-[9.5px] font-semibold tracking-[0.06em] uppercase transition-colors ${
                     sameDayOnly
-                      ? 'border-[#5B112A] bg-[#5B112A] text-white'
-                      : 'border-[#C89D7C]/40 bg-white text-[#5B112A]'
+                      ? 'border-[#450D20] bg-[#450D20] text-white'
+                      : 'border-[#E2D6CE] bg-white text-[#5B112A] hover:border-[#450D20]'
                   }`}
                 >
                   Same-Day
@@ -808,7 +844,7 @@ export function FlowerMenuModal({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="whitespace-nowrap text-[10px] font-semibold text-[#A62850] underline-offset-2 hover:underline"
+                    className="whitespace-nowrap text-[10px] font-semibold text-[#8C1D40] underline-offset-2 hover:underline"
                   >
                     Reset
                   </button>
@@ -974,16 +1010,41 @@ export function FlowerMenuModal({
                           </div>
                         )}
 
-                        {/* Spacious 3-Column Cathedral Arch Gallery (35% Bigger & Uncropped!) */}
+                        {/* Single Luxury Interstitial Banner before Signature Bouquets */}
+                        {section.id === 'signature-bouquets' && (
+                          <div className="mb-14 flex flex-col items-start justify-between gap-5 rounded-3xl border border-[#C89D7C]/40 bg-gradient-to-r from-[#2D0613] via-[#4E0F24] to-[#6E1734] px-7 py-7 text-white shadow-[0_24px_54px_-24px_rgba(42,16,25,0.52)] sm:flex-row sm:items-center sm:px-9">
+                            <div>
+                              <p className="text-[10px] font-semibold tracking-[0.24em] text-[#F6D68B] uppercase">
+                                ◆ Bespoke Studio
+                              </p>
+                              <h3 className="font-editorial mt-1.5 text-[28px] leading-tight text-white">
+                                Compose your bouquet, <span className="italic text-[#F6D68B]">stem by stem.</span>
+                              </h3>
+                              <p className="mt-1 text-[13px] text-[#FBF6F3]/80">
+                                Choose flowers, linen wrap, satin ribbon, chocolates &amp; a handwritten cotton card.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onOpenBuilder();
+                              }}
+                              className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#FBF6F3] px-6 text-[11px] font-semibold tracking-[0.14em] text-[#3A0A1A] uppercase transition-all hover:bg-[#F7E5B8]"
+                            >
+                              <Sparkles className="h-3.5 w-3.5 text-[#9E6B4F]" />
+                              <span>Design Your Bunch</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Spacious 3-Column Cathedral Arch Gallery */}
                         <div className="grid grid-cols-1 gap-x-9 gap-y-16 md:grid-cols-2 lg:grid-cols-3 xl:gap-x-12">
                           {items.map((product, cardIdx) => {
                             const qty = cartQtyByProduct[product.id] ?? 0;
                             const wishlisted = wishlistIds.includes(product.id);
                             const burstId = burstMap[product.id] ?? 0;
                             const cityAvail = product.cityAvailability[activeCity.id];
-                            const seller = cityAvail
-                              ? getSellerById(activeCity, cityAvail.sellerId)
-                              : undefined;
                             const delivery = resolveDeliveryLabel(
                               activeCity,
                               selectedPinZone,
@@ -993,8 +1054,7 @@ export function FlowerMenuModal({
                             const useArch =
                               product.stemType === 'single' || product.stemType === 'double';
                             const useContain = STUDIO_ARCH_CONTAIN_IDS.has(product.id);
-                            const pillLabel = getFormatPillLabel(product);
-                            const isExactPhoto = EXACT_STEM_PHOTO_IDS.has(product.id);
+                            const isJustAdded = recentAddedId === product.id;
 
                             return (
                               <motion.article
@@ -1009,25 +1069,20 @@ export function FlowerMenuModal({
                                 }}
                                 className="group flex flex-col"
                               >
-                                {/* Subtle Editorial Index Number Above Frame */}
-                                <div className="mb-2.5 flex items-center justify-between px-1">
-                                  <span className="font-editorial text-[13px] italic text-[#9E6B4F] tabular-nums">
+                                {/* Subtle Editorial Index */}
+                                <div className="mb-2 flex items-center justify-between px-1">
+                                  <span className="font-editorial text-[12.5px] italic text-[#9E6B4F] tabular-nums">
                                     No. {String(cardIdx + 1).padStart(2, '0')}
                                   </span>
-                                  <span
-                                    className={`text-[9.5px] font-semibold tracking-[0.14em] uppercase ${
-                                      useArch && !isExactPhoto
-                                        ? 'text-[#A62850]/85'
-                                        : 'text-[#8C1D40]/70'
-                                    }`}
-                                  >
-                                    {pillLabel}
-                                  </span>
+                                  {delivery.isSameDay && (
+                                    <span className="text-[9.5px] font-semibold tracking-[0.14em] text-[#6E1734]/80 uppercase">
+                                      Same-day
+                                    </span>
+                                  )}
                                 </div>
 
-                                {/* Outer Wrapper holds UNCLIPPED Floating Wishlist Heart Orb */}
+                                {/* Outer Wrapper holds unclipped floating Wishlist Heart */}
                                 <div className="relative">
-                                  {/* Floating Circular Wishlist Heart — OUTSIDE overflow-hidden arch so ZERO clipping! */}
                                   <motion.button
                                     type="button"
                                     whileTap={{ scale: 0.82 }}
@@ -1035,10 +1090,10 @@ export function FlowerMenuModal({
                                     aria-label={
                                       wishlisted ? 'Remove from wishlist' : 'Save to wishlist'
                                     }
-                                    className={`absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border bg-white/95 shadow-[0_10px_24px_-10px_rgba(42,16,25,0.4)] backdrop-blur-md transition-all hover:scale-105 ${
+                                    className={`absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/94 shadow-sm backdrop-blur-md transition-all hover:scale-105 ${
                                       wishlisted
-                                        ? 'border-[#8C1D40] text-[#8C1D40]'
-                                        : 'border-[#C89D7C]/50 text-[#450D20] hover:border-[#8C1D40]'
+                                        ? 'text-[#8C1D40]'
+                                        : 'text-[#450D20] hover:text-[#8C1D40]'
                                     }`}
                                   >
                                     <Heart
@@ -1048,27 +1103,27 @@ export function FlowerMenuModal({
                                     />
                                   </motion.button>
 
-                                  {/* Grand Double-Bordered Cathedral Arch / Portrait Medallion Frame */}
+                                  {/* Double-Bordered Cathedral Arch / Portrait Frame */}
                                   <div
-                                    className={`bg-gradient-to-b from-[#FFFFFF] via-[#FBF7F4] to-[#F3E9E4] p-2.5 shadow-[0_28px_56px_-28px_rgba(42,16,25,0.44)] ring-1 ring-[#C89D7C]/42 transition-all duration-500 group-hover:-translate-y-1.5 group-hover:shadow-[0_38px_68px_-26px_rgba(58,10,26,0.52)] group-hover:ring-[#B47D5C]/75 ${
+                                    className={`bg-gradient-to-b from-[#FFFFFF] via-[#FBF7F4] to-[#F3E9E4] p-2.5 shadow-[0_26px_54px_-28px_rgba(42,16,25,0.42)] ring-1 ring-[#C89D7C]/40 transition-all duration-500 group-hover:-translate-y-1.5 group-hover:shadow-[0_36px_64px_-26px_rgba(58,10,26,0.48)] group-hover:ring-[#B47D5C]/75 ${
                                       useArch
-                                        ? 'rounded-t-[999px] rounded-b-[22px]'
-                                        : 'rounded-[22px]'
+                                        ? 'rounded-t-[999px] rounded-b-[20px]'
+                                        : 'rounded-[20px]'
                                     }`}
                                   >
                                     <div
                                       className={`relative overflow-hidden ${
                                         useArch
                                           ? useContain
-                                            ? 'aspect-[4/4.25] rounded-t-[999px] rounded-b-[14px]'
-                                            : 'aspect-[4/4.55] rounded-t-[999px] rounded-b-[14px]'
-                                          : 'aspect-[4/4.15] rounded-[14px]'
+                                            ? 'aspect-[4/4.25] rounded-t-[999px] rounded-b-[12px]'
+                                            : 'aspect-[4/4.55] rounded-t-[999px] rounded-b-[12px]'
+                                          : 'aspect-[4/4.15] rounded-[12px]'
                                       } ${
                                         isDarkFrame
                                           ? 'bg-[#25282C]'
                                           : useContain
                                             ? 'bg-gradient-to-b from-[#F4EEEC] via-[#EEE5DF] to-[#E5DBD4]'
-                                            : 'bg-[#FFF5F7]'
+                                            : 'bg-[#FBF6F3]'
                                       }`}
                                     >
                                       <button
@@ -1082,9 +1137,7 @@ export function FlowerMenuModal({
                                           useContain={useContain}
                                         />
                                       </button>
-
-                                      {/* Hover Quick-View Curtain */}
-                                      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-[#24050F]/65 via-[#24050F]/18 to-transparent pb-4 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                                      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-[#24050F]/60 via-[#24050F]/14 to-transparent pb-4 pt-12 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
                                         <span className="rounded-full border border-[#E9CEB7]/55 bg-white/15 px-4 py-1 text-[10px] font-semibold tracking-[0.18em] text-white uppercase backdrop-blur-sm">
                                           View Arrangement
                                         </span>
@@ -1093,19 +1146,19 @@ export function FlowerMenuModal({
                                   </div>
                                 </div>
 
-                                {/* Pure Luxury Centered Editorial Typography */}
+                                {/* Refined Editorial Typography */}
                                 <div className="flex flex-1 flex-col px-2 pt-5 text-center">
-                                  <p className="text-[10.5px] font-semibold tracking-[0.18em] text-[#9E6B4F] uppercase">
+                                  <p className="text-[10px] font-semibold tracking-[0.18em] text-[#9E6B4F] uppercase">
                                     {product.flowerName}
                                   </p>
 
-                                  <div className="my-2 flex items-center justify-center gap-2 text-[#C89D7C]/70">
+                                  <div className="my-2 flex items-center justify-center gap-2 text-[#C89D7C]/65">
                                     <span className="h-px w-6 bg-current" />
-                                    <span className="text-[8px]">◆</span>
+                                    <span className="text-[7px]">◆</span>
                                     <span className="h-px w-6 bg-current" />
                                   </div>
 
-                                  <h3 className="font-editorial text-[24px] font-normal leading-snug text-[#2A1019]">
+                                  <h3 className="font-editorial text-[23px] font-normal leading-snug text-[#2A1019]">
                                     <button
                                       type="button"
                                       onClick={() => onSelectProduct(product)}
@@ -1134,19 +1187,8 @@ export function FlowerMenuModal({
                                     </span>
                                   </div>
 
-                                  <p className="mb-4 mt-1 text-[10.5px] text-[#6B4350]/80">
-                                    {seller ? seller.name : product.sourceLabel} ·{' '}
-                                    <span
-                                      className={
-                                        delivery.isSameDay ? 'font-medium text-[#701633]' : ''
-                                      }
-                                    >
-                                      {delivery.text}
-                                    </span>
-                                  </p>
-
-                                  {/* Hairline Footer: Price + Velvet Capsule Add Pill */}
-                                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#C89D7C]/30 pt-4">
+                                  {/* Hairline Footer: Price + Clean Add Pill */}
+                                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#C89D7C]/26 pt-4 mt-4">
                                     <div className="flex items-baseline gap-2 text-left">
                                       <span className="font-editorial text-[24px] font-medium tabular-nums text-[#2A1019]">
                                         ₹{product.price}
@@ -1191,9 +1233,21 @@ export function FlowerMenuModal({
                                           type="button"
                                           whileTap={{ scale: 0.94 }}
                                           onClick={() => handleAddWithPetals(product)}
-                                          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#450D20]/30 bg-white px-5 text-[10.5px] font-semibold tracking-[0.14em] text-[#3A0A1A] uppercase shadow-[0_8px_18px_-12px_rgba(42,16,25,0.45)] transition-all hover:border-[#3A0A1A] hover:bg-[#3A0A1A] hover:text-white"
+                                          className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-5 text-[10.5px] font-semibold tracking-[0.14em] uppercase shadow-[0_8px_18px_-12px_rgba(42,16,25,0.45)] transition-all ${
+                                            isJustAdded
+                                              ? 'border-[#2E6A4E] bg-[#2E6A4E] text-white'
+                                              : 'border-[#450D20]/30 bg-white text-[#3A0A1A] hover:border-[#3A0A1A] hover:bg-[#3A0A1A] hover:text-white'
+                                          }`}
                                         >
-                                          <Plus className="h-3 w-3" /> Add
+                                          {isJustAdded ? (
+                                            <>
+                                              <Check className="h-3 w-3" /> Added
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Plus className="h-3 w-3" /> Add
+                                            </>
+                                          )}
                                         </motion.button>
                                       )}
                                     </div>
@@ -1210,42 +1264,131 @@ export function FlowerMenuModal({
               </motion.div>
             )}
           </AnimatePresence>
+
+          {/* Luxury Atelier Shop Footer */}
+          <footer className="border-t border-[#C89D7C]/30 bg-[#23050F] px-5 py-14 text-white sm:px-8 lg:px-14">
+            <div className="mx-auto max-w-[1480px]">
+              <div className="grid grid-cols-1 gap-8 pb-10 border-b border-white/12 md:grid-cols-3">
+                {[
+                  {
+                    icon: Flower2,
+                    title: '5 AM Stem Conditioning',
+                    desc: 'Every single stem, duo and bouquet is trimmed and hydrated fresh each morning.',
+                  },
+                  {
+                    icon: Truck,
+                    title: `Honest ${activeCity.name} Dispatch`,
+                    desc: `Same-day in eligible zones before cutoff · free delivery above ₹${selectedPinZone?.freeAbove ?? 999}.`,
+                  },
+                  {
+                    icon: Gift,
+                    title: 'Plastic-Free Linen & Note Card',
+                    desc: 'Breathable cotton-linen wraps, satin bows & complimentary handwritten cards included.',
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div key={item.title} className="flex items-start gap-4">
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E9CEB7]/35 bg-white/6 text-[#F6D68B]">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="font-editorial text-[19px] text-white">{item.title}</p>
+                        <p className="mt-1 text-[12.5px] leading-relaxed text-[#E9CEB7]/80">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold tracking-[0.12em] uppercase">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenBuilder();
+                    }}
+                    className="rounded-full bg-[#FBF6F3] px-5 py-2.5 text-[#3A0A1A] hover:bg-[#F7E5B8]"
+                  >
+                    Make Your Bunch
+                  </button>
+                  {onOpenGiftFinder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenGiftFinder();
+                      }}
+                      className="rounded-full border border-[#E9CEB7]/40 px-5 py-2.5 text-white hover:bg-white/10"
+                    >
+                      Gift Finder
+                    </button>
+                  )}
+                  {onOpenInfo && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenInfo('policies')}
+                      className="text-[#E9CEB7] underline underline-offset-4 hover:text-white"
+                    >
+                      Delivery &amp; Policies
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E9CEB7]/35 px-4 py-2 text-[11px] font-semibold tracking-[0.12em] text-[#E9CEB7] uppercase hover:border-[#F6D68B] hover:text-white"
+                >
+                  <span>Top of Shop</span>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </footer>
         </main>
       </div>
 
-      {/* Floating Velvet-Wine Pill Bag Bar */}
+      {/* Floating Minimal Pill Bag Bar */}
       <AnimatePresence>
-        {totalCount > 0 && (
-          <motion.div
-            initial={{ y: 90, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 90, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4"
-          >
-            <div className="pointer-events-auto flex w-full max-w-2xl items-center justify-between gap-4 rounded-full border border-[#E9CEB7]/40 bg-[#2A0612]/96 px-5 py-3 text-[#FBF6F3] shadow-[0_24px_48px_-14px_rgba(24,3,10,0.78)] backdrop-blur-md">
-              <div className="min-w-0 pl-1">
-                <p className="truncate text-xs font-semibold tabular-nums">
-                  {totalCount} {totalCount === 1 ? 'creation' : 'creations'} · ₹
-                  {totalAmount.toLocaleString('en-IN')}
-                </p>
-                <p className="truncate text-[10.5px] text-[#E9CEB7]/85">
-                  {selectedPinZone
-                    ? `${selectedPinZone.area.split('/')[0].trim()} (${selectedPinZone.pincode}) · Free delivery above ₹${selectedPinZone.freeAbove}`
-                    : `${activeCity.name} Studio Preview`}
-                </p>
+        {totalCount > 0 && (() => {
+          const freeThreshold = selectedPinZone?.freeAbove ?? 999;
+          const remaining = Math.max(0, freeThreshold - totalAmount);
+          return (
+            <motion.div
+              initial={{ y: 80, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 80, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4"
+            >
+              <div className="pointer-events-auto flex w-full max-w-lg items-center justify-between gap-4 rounded-full border border-[#E9CEB7]/35 bg-[#2A0612]/96 px-5 py-2.5 text-[#FBF6F3] shadow-[0_18px_40px_-14px_rgba(24,3,10,0.72)] backdrop-blur-md">
+                <div className="min-w-0 pl-1">
+                  <p className="truncate text-xs font-semibold tabular-nums">
+                    {totalCount} {totalCount === 1 ? 'item' : 'items'} · ₹
+                    {totalAmount.toLocaleString('en-IN')}
+                  </p>
+                  <p className="truncate text-[10.5px] text-[#E9CEB7]/85">
+                    {remaining === 0
+                      ? 'Free delivery unlocked'
+                      : `₹${remaining.toLocaleString('en-IN')} away from free delivery`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenBag}
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FBF6F3] px-5 text-[10.5px] font-semibold tracking-[0.12em] text-[#3A0A1A] uppercase transition-colors hover:bg-[#F7E5B8]"
+                >
+                  <span>View Bag</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onOpenBag}
-                className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#FBF6F3] px-6 text-[11px] font-semibold tracking-[0.12em] text-[#3A0A1A] uppercase transition-colors hover:bg-[#F2DCE3]"
-              >
-                <span>Review Bag</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </motion.div>
-        )}
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
     </motion.div>
   );

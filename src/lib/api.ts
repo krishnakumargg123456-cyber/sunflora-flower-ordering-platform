@@ -4,7 +4,12 @@ import type {
   GiftReminder,
   SavedAddress,
 } from '../auth/types';
-import type { DemoOrderRecord, StoreProduct } from '../data/storeData';
+import type {
+  CartItem,
+  OrderRecord,
+  PaymentMethod,
+  StoreProduct,
+} from '../data/storeData';
 
 const API_BASE = '/api';
 
@@ -16,8 +21,67 @@ export interface ApiHealthResponse {
   productsCount: number;
   clerkConfigured: boolean;
   clerkBackendReady: boolean;
+  razorpayConfigured?: boolean;
+  razorpayMode?: 'live' | 'test' | 'unconfigured';
   geminiConfigured: boolean;
   timestamp: string;
+}
+
+export interface PaymentConfigResponse {
+  ok: boolean;
+  currency: string;
+  codEnabled: boolean;
+  codMaxAmount: number;
+  razorpayConfigured: boolean;
+  mode: 'live' | 'test' | 'unconfigured';
+  keyId: string | null;
+  webhookConfigured: boolean;
+  supportedMethods: PaymentMethod[];
+  freeDeliveryAbove: number;
+}
+
+export interface OrderQuoteResponse {
+  ok: boolean;
+  subtotal: number;
+  discount: number;
+  appliedCoupon: string | null;
+  couponMessage: string | null;
+  deliveryFee: number;
+  freeAbove: number;
+  total: number;
+  amountPaise: number;
+  zone: {
+    pincode: string;
+    area: string;
+    zoneCode: string;
+    sameDay: boolean;
+    eta: string;
+    cutoff: string;
+    deliveryFee: number;
+    freeAbove: number;
+  };
+  city: { id: string; name: string; state: string };
+}
+
+export interface CheckoutOrderPayload {
+  items: CartItem[];
+  shippingAddress: {
+    fullName: string;
+    phone: string;
+    email?: string;
+    flat: string;
+    street: string;
+    landmark?: string;
+    city: string;
+    state: string;
+    pincode: string;
+    addressType: 'Home' | 'Work' | 'Other';
+  };
+  recipientName?: string;
+  deliveryDate: string;
+  deliverySlot: string;
+  couponCode?: string;
+  preferredMethod: PaymentMethod;
 }
 
 export interface ProfilePayload {
@@ -42,7 +106,7 @@ export interface MeDashboardSnapshot {
   addresses: SavedAddress[];
   reminders: GiftReminder[];
   wishlist: string[];
-  orders: Array<DemoOrderRecord & { cancelled?: boolean }>;
+  orders: Array<OrderRecord & { cancelled?: boolean }>;
   diary: DiaryNote[];
   stats: {
     ordersCount: number;
@@ -58,7 +122,7 @@ async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
   token?: string | null
-): Promise<{ ok: boolean; status: number; data: T | null; error?: string }> {
+): Promise<{ ok: boolean; status: number; data: T | null; error?: string; code?: string }> {
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -72,13 +136,14 @@ async function apiRequest<T>(
       headers,
     });
     const text = await res.text();
-    const json = text ? (JSON.parse(text) as T & { error?: string }) : null;
+    const json = text ? (JSON.parse(text) as T & { error?: string; code?: string }) : null;
     if (!res.ok) {
       return {
         ok: false,
         status: res.status,
         data: json,
         error: json?.error ?? `Request failed (${res.status})`,
+        code: json?.code,
       };
     }
     return { ok: true, status: res.status, data: json };
@@ -123,10 +188,106 @@ export const sunfloraApi = {
     }>(`/pincode/${encodeURIComponent(pin)}`),
 
   subscribeNewsletter: (email: string) =>
-    apiRequest<{ ok: boolean; message: string }>('/newsletter', {
+    apiRequest<{ ok: boolean; message: string; alreadySubscribed?: boolean }>('/newsletter', {
       method: 'POST',
       body: JSON.stringify({ email }),
     }),
+
+  getCategories: () =>
+    apiRequest<{
+      ok: boolean;
+      total: number;
+      categories: Array<{ id: string; label: string; shortLabel: string; count: number; minPrice: number | null }>;
+    }>('/categories'),
+
+  getOccasions: () =>
+    apiRequest<{
+      ok: boolean;
+      total: number;
+      occasions: Array<{ id: string; label: string; note: string; count: number; minPrice: number | null }>;
+    }>('/occasions'),
+
+  getFaqs: () =>
+    apiRequest<{ ok: boolean; total: number; faqs: Array<{ q: string; a: string }> }>('/faqs'),
+
+  getJournal: () =>
+    apiRequest<{
+      ok: boolean;
+      total: number;
+      articles: Array<{
+        id: string;
+        title: string;
+        readTime: string;
+        category: string;
+        excerpt: string;
+        image: string;
+        content: string[];
+      }>;
+    }>('/journal'),
+
+  getReviews: () =>
+    apiRequest<{
+      ok: boolean;
+      total: number;
+      reviews: Array<{
+        id: string;
+        name: string;
+        area: string;
+        product: string;
+        rating: number;
+        text: string;
+        date: string;
+        verified?: boolean;
+      }>;
+    }>('/reviews'),
+
+  submitReview: (
+    payload: { name: string; area: string; product?: string; rating: number; text: string },
+    token?: string | null
+  ) =>
+    apiRequest<{
+      ok: boolean;
+      review: { id: string; name: string; area: string; product: string; rating: number; text: string; createdAt: string };
+    }>('/reviews', { method: 'POST', body: JSON.stringify(payload) }, token),
+
+  submitContact: (payload: {
+    name: string;
+    email: string;
+    phone?: string;
+    topic?: string;
+    message: string;
+  }) =>
+    apiRequest<{ ok: boolean; ticketId: string; message: string }>('/contact', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  giftFinder: (payload: {
+    occasion?: string;
+    recipient?: string;
+    budgetId?: string;
+    colorId?: string;
+    giftType?: string;
+  }) =>
+    apiRequest<{ ok: boolean; total: number; products: StoreProduct[] }>('/gift-finder', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getCities: () =>
+    apiRequest<{ ok: boolean; cities: import('../data/storeData').CityConfig[] }>('/cities'),
+
+  getCustomBouquets: (token?: string | null) =>
+    apiRequest<{
+      ok: boolean;
+      bouquets: Array<{
+        id: string;
+        title: string;
+        totalStems: number;
+        estimatedTotal: number;
+        createdAt: string;
+      }>;
+    }>('/bouquets/custom', {}, token),
 
   saveCustomBouquet: (
     payload: {
@@ -201,15 +362,171 @@ export const sunfloraApi = {
       token
     ),
 
-  createOrder: (order: DemoOrderRecord, token: string) =>
-    apiRequest<{ ok: boolean; order: DemoOrderRecord; orders: DemoOrderRecord[] }>(
-      '/orders',
-      { method: 'POST', body: JSON.stringify(order) },
+  // Real Payments & Verified Order Endpoints
+  getPaymentConfig: () => apiRequest<PaymentConfigResponse>('/payments/config'),
+
+  getOrderQuote: (payload: { items: CartItem[]; pincode: string; couponCode?: string }) =>
+    apiRequest<OrderQuoteResponse>('/orders/quote', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  placeCodOrder: (payload: CheckoutOrderPayload, token?: string | null) =>
+    apiRequest<{ ok: boolean; order: OrderRecord }>(
+      '/orders/cod',
+      { method: 'POST', body: JSON.stringify(payload) },
       token
     ),
 
+  createRazorpayOrder: (payload: CheckoutOrderPayload, token?: string | null) =>
+    apiRequest<{
+      ok: boolean;
+      keyId: string;
+      mode: 'live' | 'test';
+      razorpayOrderId: string;
+      amount: number;
+      currency: string;
+      orderId: string;
+      order: OrderRecord;
+    }>(
+      '/payments/razorpay/create-order',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  verifyRazorpayPayment: (
+    payload: {
+      orderId: string;
+      razorpay_order_id: string;
+      razorpay_payment_id: string;
+      razorpay_signature: string;
+    },
+    token?: string | null
+  ) =>
+    apiRequest<{ ok: boolean; verified: boolean; order: OrderRecord }>(
+      '/payments/razorpay/verify',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  markPaymentFailed: (payload: { orderId: string; reason?: string }, token?: string | null) =>
+    apiRequest<{ ok: boolean; order: OrderRecord }>(
+      '/payments/razorpay/fail',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    ),
+
+  getOrderInvoice: (orderId: string) =>
+    apiRequest<{
+      ok: boolean;
+      invoice: {
+        invoiceNumber: string;
+        issuedAt: string;
+        seller: { name: string; city: string; email: string; hours: string };
+        orderId: string;
+        recipientName: string;
+        area: string;
+        city: string;
+        pincode: string;
+        deliveryDate: string;
+        deliverySlot: string;
+        paymentMethod?: PaymentMethod;
+        paymentStatus?: string;
+        razorpayPaymentId?: string | null;
+        items: CartItem[];
+        subtotal: number;
+        discount: number;
+        deliveryFee: number;
+        total: number;
+        currency: string;
+      };
+    }>(`/orders/${encodeURIComponent(orderId.trim().toUpperCase())}/invoice`),
+
+  updateOrderStage: (orderId: string, stageIndex: number) =>
+    apiRequest<{ ok: boolean; order: OrderRecord }>(
+      `/orders/${encodeURIComponent(orderId.trim().toUpperCase())}/status`,
+      { method: 'PATCH', body: JSON.stringify({ stageIndex }) }
+    ),
+
+  getAdminOverview: () =>
+    apiRequest<{
+      ok: boolean;
+      stats: {
+        productsCount: number;
+        ordersCount: number;
+        activeOrdersCount: number;
+        codOrdersCount: number;
+        paidOnlineCount: number;
+        totalOrderValue: number;
+        newsletterCount: number;
+        contactsCount: number;
+        reviewsCount: number;
+      };
+      products: StoreProduct[];
+      cities: import('../data/storeData').CityConfig[];
+      orders: OrderRecord[];
+      contacts: Array<{
+        ticketId: string;
+        name: string;
+        email: string;
+        phone?: string;
+        topic: string;
+        message: string;
+        createdAt: string;
+        status: string;
+      }>;
+    }>('/admin/overview'),
+
+  adminUpdateProduct: (
+    id: string,
+    patch: {
+      price?: number;
+      mrp?: number | null;
+      available?: boolean;
+      sameDayEligible?: boolean;
+      isSeasonal?: boolean;
+    }
+  ) =>
+    apiRequest<{ ok: boolean; product: StoreProduct }>(
+      `/admin/products/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(patch) }
+    ),
+
+  adminToggleZone: (pincode: string, sameDay?: boolean) =>
+    apiRequest<{
+      ok: boolean;
+      pincode: string;
+      sameDay: boolean;
+      cities: import('../data/storeData').CityConfig[];
+    }>(`/admin/zones/${encodeURIComponent(pincode)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(sameDay === undefined ? {} : { sameDay }),
+    }),
+
+  adminUpdateAnnouncement: (text: string) =>
+    apiRequest<{
+      ok: boolean;
+      text: string;
+      cities: import('../data/storeData').CityConfig[];
+    }>('/admin/announcement', {
+      method: 'PATCH',
+      body: JSON.stringify({ text }),
+    }),
+
+  adminReset: () =>
+    apiRequest<{
+      ok: boolean;
+      products: StoreProduct[];
+      cities: import('../data/storeData').CityConfig[];
+    }>('/admin/reset', { method: 'POST' }),
+
+  trackOrder: (orderId: string) =>
+    apiRequest<{ ok: boolean; order: OrderRecord }>(
+      `/orders/track/${encodeURIComponent(orderId.trim().toUpperCase())}`
+    ),
+
   cancelOrder: (orderId: string, token: string) =>
-    apiRequest<{ ok: boolean; orders: DemoOrderRecord[] }>(
+    apiRequest<{ ok: boolean; order: OrderRecord; orders: OrderRecord[] }>(
       `/orders/${encodeURIComponent(orderId)}/cancel`,
       { method: 'POST' },
       token

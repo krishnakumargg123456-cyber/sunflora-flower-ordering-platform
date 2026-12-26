@@ -251,7 +251,7 @@ export function StorefrontSections({
             onClick={onOpenTracker}
             className="transition-colors hover:text-[#24452B]"
           >
-            Track Demo Order{orderCount > 0 ? ` (${orderCount})` : ''}
+            Track Order{orderCount > 0 ? ` (${orderCount})` : ''}
           </button>
           {cartCount > 0 && (
             <>
@@ -761,7 +761,7 @@ export function StorefrontSections({
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#252A24]/55">
             <span>© 2026 SUNFLORA · {activeCity.name}, {activeCity.state}, India</span>
-            <span>Demo Mode — Live UPI / Card / Razorpay payments activate at production launch</span>
+            <span>Secure Checkout — UPI · Card · Netbanking · Cash on Delivery</span>
           </div>
         </div>
       </footer>

@@ -128,8 +128,7 @@ export function CartDrawer({
               <strong>{selectedZone.name}, Patna</strong> ({selectedZone.eta}).
             </p>
             <p className="mt-4 rounded-xl bg-[#FFF9EC] px-4 py-3 text-xs text-[#24452B]">
-              This is a homepage preview order confirmation — online Razorpay
-              checkout &amp; live tracking will connect in the next phase.
+              Order saved — you can track delivery status using Order #{confirmedOrderId}.
             </p>
             <button
               type="button"

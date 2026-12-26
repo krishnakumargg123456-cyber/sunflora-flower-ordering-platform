@@ -1415,7 +1415,7 @@ export function AccountDashboard({
                   <div>
                     <h2 className="font-editorial text-[32px] text-[#2A1019]">My Orders</h2>
                     <p className="text-[13.5px] text-[#6B4350]">
-                      Demo preview orders synced to your account. No real charges occur.
+                      Your confirmed Cash on Delivery and online Razorpay orders.
                     </p>
                   </div>
 
@@ -1991,7 +1991,7 @@ export function AccountDashboard({
                         <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#8C1D40]" />
                         <div className="text-[13px]">
                           <p className="font-semibold text-[#2A1019]">
-                            Demo order #{ord.orderId} — {ORDER_STAGES[ord.stageIndex] ?? ORDER_STAGES[0]}
+                            Order #{ord.orderId} — {ORDER_STAGES[ord.stageIndex] ?? ORDER_STAGES[0]}
                           </p>
                           <p className="text-[12px] text-[#6B4350]">
                             {ord.deliveryDate} ({ord.deliverySlot}) · {ord.city}

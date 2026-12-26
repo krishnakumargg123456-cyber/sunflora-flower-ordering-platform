@@ -62,8 +62,34 @@ export interface StoredDiaryNote {
   createdAt: string;
 }
 
+export type PaymentMethod = 'cod' | 'upi' | 'card' | 'netbanking' | 'razorpay';
+export type PaymentStatus = 'cod_pending' | 'pending' | 'paid' | 'failed' | 'refunded';
+export type OrderStatus =
+  | 'placed'
+  | 'confirmed'
+  | 'preparing'
+  | 'ready'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export interface StoredShippingAddress {
+  fullName: string;
+  phone: string;
+  email?: string;
+  flat: string;
+  street: string;
+  landmark?: string;
+  area: string;
+  city: string;
+  state: string;
+  pincode: string;
+  addressType?: 'Home' | 'Work' | 'Other';
+}
+
 export interface StoredOrder {
   orderId: string;
+  userId?: string;
   placedAt: string;
   city: string;
   pincode: string;
@@ -71,6 +97,9 @@ export interface StoredOrder {
   deliveryDate: string;
   deliverySlot: string;
   recipientName: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  shippingAddress?: StoredShippingAddress;
   items: Array<{
     id: string;
     productId: string;
@@ -81,10 +110,19 @@ export interface StoredOrder {
     quantity: number;
     note?: string;
   }>;
+  couponCode?: string;
   subtotal: number;
   discount: number;
   deliveryFee: number;
   total: number;
+  paymentMethod: PaymentMethod;
+  paymentProvider: 'cod' | 'razorpay';
+  paymentStatus: PaymentStatus;
+  orderStatus: OrderStatus;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  paidAt?: string;
+  failureReason?: string;
   stageIndex: number;
   cancelled?: boolean;
 }
@@ -99,6 +137,42 @@ export interface StoredCustomBouquet {
   createdAt: string;
 }
 
+export interface StoredContactMessage {
+  ticketId: string;
+  name: string;
+  email: string;
+  phone?: string;
+  topic: string;
+  message: string;
+  createdAt: string;
+  status: 'open' | 'replied' | 'resolved';
+}
+
+export interface StoredReview {
+  id: string;
+  name: string;
+  area: string;
+  product: string;
+  rating: number;
+  text: string;
+  verified: boolean;
+  createdAt: string;
+}
+
+export interface ProductOverride {
+  price?: number;
+  mrp?: number | null;
+  available?: boolean;
+  sameDayEligible?: boolean;
+  isSeasonal?: boolean;
+}
+
+export interface ZoneOverride {
+  sameDay?: boolean;
+  deliveryFee?: number;
+  cutoff?: string;
+}
+
 export interface SunfloraDatabase {
   profiles: Record<string, StoredProfile>;
   addresses: Record<string, StoredAddress[]>;
@@ -108,6 +182,11 @@ export interface SunfloraDatabase {
   diary: Record<string, StoredDiaryNote[]>;
   newsletter: Array<{ email: string; subscribedAt: string }>;
   customBouquets: StoredCustomBouquet[];
+  contacts: StoredContactMessage[];
+  reviews: StoredReview[];
+  catalogOverrides: Record<string, ProductOverride>;
+  zoneOverrides: Record<string, ZoneOverride>;
+  announcementOverride: string | null;
 }
 
 const EMPTY_DB: SunfloraDatabase = {
@@ -119,6 +198,11 @@ const EMPTY_DB: SunfloraDatabase = {
   diary: {},
   newsletter: [],
   customBouquets: [],
+  contacts: [],
+  reviews: [],
+  catalogOverrides: {},
+  zoneOverrides: {},
+  announcementOverride: null,
 };
 
 function ensureDbFile(): void {
@@ -133,7 +217,7 @@ function ensureDbFile(): void {
 export function readDb(): SunfloraDatabase {
   ensureDbFile();
   try {
-    const raw = fs.readFileSync(DB_FILE, 'utf8');
+    const raw = fs.readFileSync(DB_FILE, 'utf8').replace(/^\uFEFF/, '');
     const parsed = JSON.parse(raw) as Partial<SunfloraDatabase>;
     return {
       profiles: parsed.profiles ?? {},
@@ -144,6 +228,12 @@ export function readDb(): SunfloraDatabase {
       diary: parsed.diary ?? {},
       newsletter: Array.isArray(parsed.newsletter) ? parsed.newsletter : [],
       customBouquets: Array.isArray(parsed.customBouquets) ? parsed.customBouquets : [],
+      contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
+      reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+      catalogOverrides: parsed.catalogOverrides ?? {},
+      zoneOverrides: parsed.zoneOverrides ?? {},
+      announcementOverride:
+        typeof parsed.announcementOverride === 'string' ? parsed.announcementOverride : null,
     };
   } catch {
     return { ...EMPTY_DB };

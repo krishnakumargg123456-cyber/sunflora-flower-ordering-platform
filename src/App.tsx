@@ -6,6 +6,7 @@ import {
   getSellerById,
 } from './data/cities';
 import {
+  BLOG_ARTICLES,
   CITY_REGISTRY,
   DEFAULT_CITY_ID,
   STORE_PRODUCTS,
@@ -37,11 +38,12 @@ import {
   SearchModal,
   StoreCartDrawer,
 } from './components/store/StoreOverlays';
+import { CheckoutSlide } from './components/store/CheckoutSlide';
 
 import { AuthenticateWithRedirectCallback } from '@clerk/react';
 import { useAuthContext } from './auth/AuthContext';
 import { sunfloraApi } from './lib/api';
-import type { AccountTab, AuthRoute } from './auth/types';
+import type { AccountTab, AuthRoute, SavedAddress } from './auth/types';
 import {
   AuthSuccessPage,
   ForgotPasswordPage,
@@ -218,6 +220,9 @@ export default function App() {
   const [menuSection, setMenuSection] = useState<MenuSectionId | 'all'>('all');
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutCoupon, setCheckoutCoupon] = useState('');
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [giftFinderOpen, setGiftFinderOpen] = useState(false);
@@ -316,6 +321,36 @@ export default function App() {
     [isSignedIn, clerkConfigured, setPendingFeatureLabel, setReturnTo, navigateAuth]
   );
 
+  // Hydrate latest catalog & city/zone overrides from SUNFLORA Express backend
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [prodRes, cityRes] = await Promise.all([
+        sunfloraApi.getProducts({}),
+        sunfloraApi.getCities(),
+      ]);
+      if (cancelled) return;
+      if (prodRes.ok && prodRes.data?.products && prodRes.data.products.length > 0) {
+        setCatalogProducts((prev) => {
+          const serverMap = new Map(prodRes.data!.products.map((p) => [p.id, p]));
+          return prev.map((local) => serverMap.get(local.id) ?? local);
+        });
+      }
+      if (cityRes.ok && cityRes.data?.cities && cityRes.data.cities.length > 0) {
+        setCityRegistry(cityRes.data.cities);
+        setSelectedPinZone((prev) => {
+          const c = cityRes.data!.cities[0];
+          if (!c) return prev;
+          if (!prev) return getDefaultZoneForCity(c);
+          return c.deliveryZones.find((z) => z.pincode === prev.pincode) ?? getDefaultZoneForCity(c);
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Sync wishlist, orders & diary from SUNFLORA Express backend when authenticated
   useEffect(() => {
     if (!authLoaded || !isSignedIn) return;
@@ -325,6 +360,9 @@ export default function App() {
       if (!token || cancelled) return;
       const res = await sunfloraApi.getMe(token);
       if (!res.ok || !res.data || cancelled) return;
+      if (res.data.addresses.length > 0) {
+        setSavedAddresses(res.data.addresses);
+      }
       if (res.data.wishlist.length > 0) {
         setWishlistIds((prev) => Array.from(new Set([...res.data!.wishlist, ...prev])));
       }
@@ -571,13 +609,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleOrderPlaced = (order: DemoOrderRecord) => {
-    setDemoOrders((prev) => [order, ...prev].slice(0, 20));
-    if (isSignedIn) {
-      void getApiToken().then((token) => {
-        if (token) void sunfloraApi.createOrder(order, token);
-      });
-    }
+  const handleOrderConfirmed = (order: DemoOrderRecord) => {
+    setDemoOrders((prev) => [order, ...prev.filter((o) => o.orderId !== order.orderId)].slice(0, 30));
+    setCartItems([]);
   };
 
   const handleCancelOrder = (orderId: string) => {
@@ -801,6 +835,8 @@ export default function App() {
           onOpenLocation={() => setAccountOpen(true)}
           onOpenBag={() => setCartOpen(true)}
           onOpenBuilder={() => setBuilderOpen(true)}
+          onOpenGiftFinder={() => setGiftFinderOpen(true)}
+          onOpenInfo={(tab) => setInfoTab(tab)}
           onSelectProduct={(p) => setSelectedProduct(p)}
           onToggleWishlist={handleToggleWishlist}
           onQuickAdd={handleQuickAdd}
@@ -810,8 +846,13 @@ export default function App() {
         <SearchModal
           open={searchOpen}
           query={searchDraft}
+          products={cityProducts}
           onChange={setSearchDraft}
           onSubmit={handleSubmitSearch}
+          onSelectProduct={(p) => {
+            setSearchOpen(false);
+            requireAuthFor(p.name, () => setSelectedProduct(p));
+          }}
           onClose={() => setSearchOpen(false)}
         />
 
@@ -834,13 +875,38 @@ export default function App() {
           open={cartOpen}
           activeCity={activeCity}
           items={cartItems}
+          allProducts={cityProducts}
           selectedPinZone={selectedPinZone}
           onClose={() => setCartOpen(false)}
           onUpdateQty={handleUpdateQty}
           onRemove={handleRemoveCartItem}
-          onClear={() => setCartItems([])}
-          onOrderPlaced={handleOrderPlaced}
-          onOpenTracker={() => setTrackerOpen(true)}
+          onQuickAddProduct={handleQuickAdd}
+          onProceedToCheckout={(couponCode) => {
+            setCheckoutCoupon(couponCode);
+            setCartOpen(false);
+            setCheckoutOpen(true);
+          }}
+        />
+
+        <CheckoutSlide
+          open={checkoutOpen}
+          items={cartItems}
+          activeCity={activeCity}
+          selectedPinZone={selectedPinZone}
+          authUser={authUser}
+          savedAddresses={savedAddresses}
+          initialCoupon={checkoutCoupon}
+          getApiToken={isSignedIn ? getApiToken : undefined}
+          onClose={() => setCheckoutOpen(false)}
+          onBackToBag={() => {
+            setCheckoutOpen(false);
+            setCartOpen(true);
+          }}
+          onOrderConfirmed={handleOrderConfirmed}
+          onOpenTracker={() => {
+            setCheckoutOpen(false);
+            setTrackerOpen(true);
+          }}
         />
 
         <BouquetBuilderModal
@@ -896,6 +962,9 @@ export default function App() {
 
         <ArticleReaderModal
           article={activeArticle}
+          allArticles={BLOG_ARTICLES}
+          onSelectArticle={(next) => setActiveArticle(next)}
+          onOpenShop={() => handleOpenMenuWith({ section: 'all' })}
           onClose={() => setActiveArticle(null)}
         />
 

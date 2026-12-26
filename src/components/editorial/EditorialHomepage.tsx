@@ -1,15 +1,26 @@
-import { useMemo, useRef } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
 import {
   ArrowRight,
   ArrowUpRight,
+  Cake,
+  Check,
+  Flower2,
+  Gift,
   Heart,
+  Home,
+  Leaf,
+  PartyPopper,
   Plus,
   Sparkles,
+  Star,
+  Sun,
+  Users,
 } from 'lucide-react';
 import { getSellerById, resolveDeliveryLabel } from '../../data/cities';
 import {
   OCCASIONS_LIST,
+  PERSONALISED_ITEMS,
   type BlogArticle,
   type CityConfig,
   type MenuSectionId,
@@ -155,20 +166,68 @@ const COMBO_PAIRINGS = [
 ];
 
 const PERSONALISED_CATEGORIES = [
-  { num: '01', name: 'Personalised Mugs', note: 'Custom name or quiet message · preview before dispatch' },
-  { num: '02', name: 'Photo Frames', note: 'Warm timber & ivory frames for shared memories' },
-  { num: '03', name: 'Custom Cushions', note: 'Soft cotton weave with subtle embroidered detail' },
-  { num: '04', name: 'Greeting Cards', note: 'Handwritten textured cotton note cards included free' },
-  { num: '05', name: 'Personalised Gift Boxes', note: 'Curated hampers sealed with wax & ribbon tags' },
-  { num: '06', name: 'Memory Keepsakes', note: 'Small tokens made to stay after petals rest' },
+  { num: '01', name: 'Personalised Mugs', note: 'Custom name or quiet message · preview before dispatch', price: PERSONALISED_ITEMS[0]?.price ?? 349, tag: 'Digital proof' },
+  { num: '02', name: 'Photo Frames', note: 'Warm timber & ivory frames for shared memories', price: PERSONALISED_ITEMS[1]?.price ?? 549, tag: 'Hand-packed' },
+  { num: '03', name: 'Custom Cushions', note: 'Soft cotton weave with subtle embroidered detail', price: PERSONALISED_ITEMS[2]?.price ?? 499, tag: 'Made to order' },
+  { num: '04', name: 'Greeting Cards', note: 'Handwritten textured cotton note cards included free', price: 0, tag: 'Included free' },
+  { num: '05', name: 'Personalised Gift Boxes', note: 'Curated hampers sealed with wax & ribbon tags', price: PERSONALISED_ITEMS[5]?.price ?? 999, tag: 'Wax-sealed' },
+  { num: '06', name: 'Memory Keepsakes', note: 'Small tokens made to stay after petals rest', price: PERSONALISED_ITEMS[3]?.price ?? 599, tag: 'Limited studio' },
 ];
 
 const STUDIO_PROMISES = [
-  { title: 'Morning-Cut Daily', note: 'Fresh stems conditioned before sunrise' },
-  { title: 'Same-Day Dispatch', note: 'Across eligible local zones before cutoff' },
-  { title: 'Cotton Note Cards', note: 'Complimentary handwritten message card' },
-  { title: 'Curated Packaging', note: 'Breathable linen wraps & satin ribbons' },
+  { title: 'Morning-Cut Daily', note: 'Fresh stems conditioned at 5 AM' },
+  { title: 'Same-Day Dispatch', note: 'Before 6:30 PM in eligible zones' },
+  { title: 'Cotton Note Cards', note: 'Handwritten message included free' },
+  { title: 'Linen & Satin Wraps', note: '100% plastic-free atelier packaging' },
 ];
+
+const MARQUEE_PHRASES = [
+  'Hand-Tied at Dawn in Mathura',
+  '100% Plastic-Free Linen Wraps',
+  'Complimentary Handwritten Cotton Cards',
+  'Same-Day Dispatch Before 6:30 PM',
+  'Free Delivery Above ₹999',
+  'UPI · Card · Netbanking · Cash on Delivery',
+  'First Order 10% Off · Code SUNFLORA10',
+];
+
+type EditFilterId = 'featured' | 'single' | 'double' | 'bouquet' | 'combo';
+
+const EDIT_TABS: { id: EditFilterId; label: string }[] = [
+  { id: 'featured', label: 'Curated Edit' },
+  { id: 'single', label: 'Single Stems' },
+  { id: 'double', label: 'Double Duos' },
+  { id: 'bouquet', label: 'Bouquets' },
+  { id: 'combo', label: 'Combos' },
+];
+
+function getOccasionIcon(id: string) {
+  switch (id) {
+    case 'birthday':
+      return Cake;
+    case 'anniversary':
+    case 'valentines-day':
+      return Heart;
+    case 'wedding':
+    case 'engagement':
+    case 'just-because':
+      return Sparkles;
+    case 'congratulations':
+      return PartyPopper;
+    case 'thank-you':
+      return Sun;
+    case 'friendship':
+      return Users;
+    case 'get-well-soon':
+      return Leaf;
+    case 'housewarming':
+      return Home;
+    case 'festivals':
+      return Flower2;
+    default:
+      return Gift;
+  }
+}
 
 export function EditorialHomepage({
   activeCity,
@@ -199,18 +258,57 @@ export function EditorialHomepage({
     offset: ['start end', 'end start'],
   });
   const storyPhotoY = useTransform(storyScroll, [0, 1], [-18, 18]);
+  const [editFilter, setEditFilter] = useState<EditFilterId>('featured');
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+
+  const handleQuickAddFeedback = (product: StoreProduct) => {
+    setJustAddedId(product.id);
+    onQuickAdd(product);
+    window.setTimeout(() => {
+      setJustAddedId((curr) => (curr === product.id ? null : curr));
+    }, 900);
+  };
 
   const featuredProducts = useMemo(() => {
-    const preferredIds = [
-      'single-crimson-rose',
-      'double-blush-cream-peonies',
-      'velvet-rose-korean-bouquet',
-      'rose-chocolate-combo',
-    ];
-    const picked = preferredIds
-      .map((id) => products.find((p) => p.id === id))
-      .filter((p): p is StoreProduct => Boolean(p));
-    return picked.length === 4 ? picked : products.slice(0, 4);
+    if (editFilter === 'featured') {
+      const preferredIds = [
+        'single-crimson-rose',
+        'double-blush-cream-peonies',
+        'velvet-rose-korean-bouquet',
+        'rose-chocolate-combo',
+      ];
+      const picked = preferredIds
+        .map((id) => products.find((p) => p.id === id))
+        .filter((p): p is StoreProduct => Boolean(p));
+      return picked.length === 4 ? picked : products.slice(0, 4);
+    }
+    if (editFilter === 'single') {
+      return products.filter((p) => p.stemType === 'single').slice(0, 4);
+    }
+    if (editFilter === 'double') {
+      return products.filter((p) => p.stemType === 'double').slice(0, 4);
+    }
+    if (editFilter === 'bouquet') {
+      return products.filter((p) => p.stemType === 'bouquet').slice(0, 4);
+    }
+    return products.filter((p) => p.stemType === 'combo' || p.stemType === 'gift').slice(0, 4);
+  }, [products, editFilter]);
+
+  const collectionCounts = useMemo(() => {
+    return COLLECTIONS.reduce<Record<string, number>>((acc, col) => {
+      const matches = products.filter((p) => {
+        if (col.section === 'roses-romance') {
+          return p.menuSection === 'roses-romance' || /rose|peony/i.test(p.flowerName);
+        }
+        if (col.query) {
+          const hay = `${p.name} ${p.flowerName} ${p.description} ${p.tags.join(' ')}`.toLowerCase();
+          return hay.includes(col.query.toLowerCase());
+        }
+        return p.menuSection === col.section;
+      });
+      acc[col.num] = matches.length;
+      return acc;
+    }, {});
   }, [products]);
 
   const occasionCards = useMemo(() => {
@@ -230,20 +328,30 @@ export function EditorialHomepage({
   }, [products]);
 
   return (
-    <main id="editorial-store" className="w-full overflow-x-clip bg-transparent text-[#2D141C]">
-      {/* Studio Promise Ribbon — Deep Velvet Rose Anchor */}
-      <section className="editorial-rose-accent border-y border-white/15 text-white">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-2 divide-y divide-white/15 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+    <main id="editorial-store" className="w-full overflow-x-clip bg-transparent text-[#2A1019]">
+      {/* Velvet Wine Studio Promise Band + Slow Champagne Ticker */}
+      <section className="editorial-rose-accent border-y border-[#E9CEB7]/25 text-white">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-2 divide-y divide-white/12 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
           {STUDIO_PROMISES.map((item) => (
-            <div key={item.title} className="px-5 py-5 text-center sm:px-6">
-              <p className="font-editorial text-[18px] italic text-white">
+            <div key={item.title} className="px-6 py-5.5 text-center">
+              <p className="font-editorial text-[19px] italic text-[#F6D68B]">
                 {item.title}
               </p>
-              <p className="mt-0.5 text-[12px] text-[#FCE4EA]/90">
+              <p className="mt-0.5 text-[12px] text-[#FBF6F3]/82">
                 {item.note}
               </p>
             </div>
           ))}
+        </div>
+        <div className="overflow-hidden border-t border-white/10 bg-[#22040E]/70 py-2.5">
+          <div className="animate-sunflora-marquee items-center gap-12 pr-12 text-[10px] font-medium tracking-[0.24em] text-[#E9CEB7] uppercase">
+            {[...MARQUEE_PHRASES, ...MARQUEE_PHRASES].map((phrase, idx) => (
+              <span key={`${phrase}-${idx}`} className="inline-flex shrink-0 items-center gap-12 whitespace-nowrap">
+                <span>{phrase}</span>
+                <span className="text-[7px] text-[#F6D68B]">◆</span>
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -408,15 +516,18 @@ export function EditorialHomepage({
         </div>
       </section>
 
-      {/* 02 · Shop by Collection — Lush Blush Rose Band */}
-      <section className="editorial-wash-champagne border-b border-[#8C1D40]/16 py-20 sm:py-24">
+      {/* 02 · Shop by Collection — Silk Blush Band */}
+      <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#8C1D40]/18 pb-7 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/30 pb-7 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                02 · Collections
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  02 · Curated Collections
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 Shop by{' '}
                 <span className="italic text-[#8C1D40]">collection.</span>
               </h2>
@@ -424,9 +535,9 @@ export function EditorialHomepage({
             <button
               type="button"
               onClick={() => onOpenMenu({ section: 'all' })}
-              className="editorial-link whitespace-nowrap text-[12px] font-semibold tracking-[0.14em] text-[#8C1D40] uppercase"
+              className="editorial-link whitespace-nowrap text-[11.5px] font-semibold tracking-[0.14em] text-[#450D20] uppercase hover:text-[#8C1D40]"
             >
-              <span>Explore Flower Shop</span>
+              <span>Explore Flower Shop ({products.length})</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -438,10 +549,10 @@ export function EditorialHomepage({
                 type="button"
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.18 }}
+                viewport={{ once: true, amount: 0.16 }}
                 transition={{ duration: 0.6, delay: idx * 0.05, ease: EDITORIAL_EASE }}
                 onClick={() => onOpenMenu({ section: col.section, query: col.query })}
-                className={`editorial-card-white group flex flex-col text-left ${col.span}`}
+                className={`editorial-card-white group flex flex-col overflow-hidden text-left ${col.span}`}
               >
                 <div
                   className={`relative w-full overflow-hidden ${
@@ -450,31 +561,34 @@ export function EditorialHomepage({
                       : col.num === '02'
                         ? 'aspect-[16/10]'
                         : 'aspect-[4/3]'
-                  } ${col.blend ? 'bg-[#FFF5F7]' : 'bg-[#FCE4EA]'}`}
+                  } ${col.blend ? 'bg-[#FBF6F3]' : 'bg-[#F6E9ED]'}`}
                 >
                   <img
                     src={col.image}
-                    alt={col.title}
+                    alt={`${col.title} — ${col.subtitle}`}
                     referrerPolicy="no-referrer"
-                    className={`h-full w-full transition-transform duration-700 group-hover:scale-[1.04] ${
+                    className={`h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05] ${
                       col.blend
-                        ? 'object-contain p-5 mix-blend-multiply sm:p-7'
+                        ? 'object-contain p-6 mix-blend-multiply sm:p-8'
                         : 'object-cover'
                     }`}
                   />
+                  <span className="absolute left-4 top-4 rounded-full border border-[#C89D7C]/45 bg-white/92 px-3 py-1 text-[10px] font-semibold tracking-[0.14em] text-[#450D20] uppercase backdrop-blur-xs tabular-nums">
+                    {collectionCounts[col.num] ?? 0} Creations
+                  </span>
                 </div>
-                <div className="flex items-end justify-between gap-4 border-t border-[#8C1D40]/12 bg-white p-5 sm:p-6">
+                <div className="flex items-end justify-between gap-4 border-t border-[#C89D7C]/24 bg-white p-5 sm:p-6">
                   <div>
-                    <p className="tabular-nums text-[11px] font-semibold tracking-[0.16em] text-[#8C1D40]">
+                    <p className="tabular-nums text-[10.5px] font-semibold tracking-[0.18em] text-[#9E6B4F] uppercase">
                       {col.num} · Collection
                     </p>
-                    <h3 className="font-editorial mt-1.5 text-[22px] text-[#2D141C] transition-colors group-hover:text-[#8C1D40]">
+                    <h3 className="font-editorial mt-1.5 text-[23px] text-[#2A1019] transition-colors group-hover:text-[#8C1D40]">
                       {col.title}
                     </h3>
                     <p className="mt-0.5 text-[13px] text-[#6B4350]">{col.subtitle}</p>
                   </div>
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center border border-[#8C1D40]/18 bg-[#FFF5F7] text-[#8C1D40] transition-colors group-hover:bg-[#8C1D40] group-hover:text-white">
-                    <ArrowUpRight className="h-4 w-4" />
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#C89D7C]/45 bg-[#FBF6F3] text-[#450D20] transition-all group-hover:border-[#450D20] group-hover:bg-[#450D20] group-hover:text-white">
+                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </div>
               </motion.button>
@@ -483,131 +597,179 @@ export function EditorialHomepage({
         </div>
       </section>
 
-      {/* 03 · Featured Catalogue — Crisp White Canvas */}
-      <section className="editorial-wash-ivory border-b border-[#8C1D40]/14 py-20 sm:py-24">
+      {/* 03 · Featured Catalogue — Interactive Tabs + Silk Porcelain Canvas */}
+      <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#8C1D40]/16 pb-7 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-start justify-between gap-5 border-b border-[#C89D7C]/26 pb-7 lg:flex-row lg:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                03 · Featured Catalogue · {activeCity.name} (Demo)
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  03 · Featured Catalogue · {activeCity.name}
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 The Sunflora <span className="italic text-[#8C1D40]">edit.</span>
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenMenu({ section: 'all' })}
-              className="editorial-link whitespace-nowrap text-[12px] font-semibold tracking-[0.14em] text-[#8C1D40] uppercase"
-            >
-              <span>Explore All Flowers &amp; Gifts</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+
+            <div className="flex flex-wrap items-center gap-4">
+              {/* Interactive Format Tabs */}
+              <div className="flex flex-wrap items-center gap-1 rounded-full border border-[#C89D7C]/35 bg-white p-1">
+                {EDIT_TABS.map((tab) => {
+                  const active = editFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setEditFilter(tab.id)}
+                      className={`relative rounded-full px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap transition-colors ${
+                        active ? 'text-white' : 'text-[#5C3A45] hover:text-[#450D20]'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="sunflora-edit-pill"
+                          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                          className="absolute inset-0 rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734]"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenMenu({ section: 'all' })}
+                className="editorial-link whitespace-nowrap text-[11.5px] font-semibold tracking-[0.14em] text-[#450D20] uppercase hover:text-[#8C1D40]"
+              >
+                <span>View All</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {featuredProducts.map((product, idx) => {
-              const cityAvail = product.cityAvailability[activeCity.id];
-              const seller = cityAvail ? getSellerById(activeCity, cityAvail.sellerId) : undefined;
-              const delivery = resolveDeliveryLabel(
-                activeCity,
-                selectedPinZone,
-                Boolean(cityAvail?.sameDayEligible)
-              );
-              const isWishlisted = wishlistIds.includes(product.id);
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={editFilter}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: EDITORIAL_EASE }}
+              className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              {featuredProducts.map((product, idx) => {
+                const cityAvail = product.cityAvailability[activeCity.id];
+                const seller = cityAvail ? getSellerById(activeCity, cityAvail.sellerId) : undefined;
+                const delivery = resolveDeliveryLabel(
+                  activeCity,
+                  selectedPinZone,
+                  Boolean(cityAvail?.sameDayEligible)
+                );
+                const isWishlisted = wishlistIds.includes(product.id);
+                const isAdded = justAddedId === product.id;
 
-              return (
-                <motion.article
-                  key={product.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.18 }}
-                  transition={{ duration: 0.55, delay: idx * 0.06, ease: EDITORIAL_EASE }}
-                  className="editorial-card-white group flex flex-col"
-                >
-                  <div
-                    className={`relative aspect-[4/5] w-full cursor-pointer overflow-hidden border-b border-[#8C1D40]/10 ${
-                      product.blendMultiply ? 'bg-[#FFF5F7]' : 'bg-[#FCE4EA]/70'
-                    }`}
-                    onClick={() => onSelectProduct(product)}
+                return (
+                  <motion.article
+                    key={product.id}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.45, delay: idx * 0.05, ease: EDITORIAL_EASE }}
+                    className="editorial-card-white group flex flex-col overflow-hidden"
                   >
-                    <img
-                      src={product.image}
-                      alt={product.imageAlt}
-                      referrerPolicy="no-referrer"
-                      className={`h-full w-full transition-transform duration-700 group-hover:scale-[1.04] ${
-                        product.blendMultiply
-                          ? 'object-contain p-5 mix-blend-multiply'
-                          : 'object-cover'
+                    <div
+                      className={`relative aspect-[4/4.65] w-full cursor-pointer overflow-hidden border-b border-[#C89D7C]/20 ${
+                        product.blendMultiply ? 'bg-[#FBF6F3]' : 'bg-[#F6E9ED]/70'
                       }`}
-                    />
-                    <button
-                      type="button"
-                      aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleWishlist(product.id);
-                      }}
-                      className={`absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center border bg-white/95 transition-colors ${
-                        isWishlisted
-                          ? 'border-[#8C1D40] text-[#8C1D40]'
-                          : 'border-[#8C1D40]/16 text-[#2D141C] hover:border-[#8C1D40] hover:text-[#8C1D40]'
-                      }`}
-                    >
-                      <Heart
-                        className="h-4 w-4"
-                        strokeWidth={1.7}
-                        fill={isWishlisted ? 'currentColor' : 'none'}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="flex flex-1 flex-col p-5">
-                    <p className="text-[10.5px] font-semibold tracking-[0.12em] text-[#8C1D40] uppercase">
-                      {product.flowerName}
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#6B4350]">
-                      {seller ? seller.name : product.sourceLabel}
-                    </p>
-                    <button
-                      type="button"
                       onClick={() => onSelectProduct(product)}
-                      className="mt-1.5 text-left font-editorial text-[21px] leading-[1.22] text-[#2D141C] transition-colors group-hover:text-[#8C1D40]"
                     >
-                      {product.name}
-                    </button>
-                    <p className="mt-1.5 text-[12px] text-[#6B4350]">
-                      {delivery.text}
-                    </p>
-
-                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#8C1D40]/12 pt-4">
-                      <div className="flex items-baseline gap-2 tabular-nums">
-                        <span className="text-[16px] font-semibold text-[#2D141C]">
-                          ₹{product.price.toLocaleString('en-IN')}
+                      <img
+                        src={product.image}
+                        alt={product.imageAlt}
+                        referrerPolicy="no-referrer"
+                        className={`h-full w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06] ${
+                          product.blendMultiply
+                            ? 'object-contain p-6 mix-blend-multiply'
+                            : 'object-cover'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleWishlist(product.id);
+                        }}
+                        className={`absolute right-3.5 top-3.5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/92 shadow-xs backdrop-blur-xs transition-all hover:scale-105 ${
+                          isWishlisted ? 'text-[#8C1D40]' : 'text-[#450D20] hover:text-[#8C1D40]'
+                        }`}
+                      >
+                        <Heart
+                          className="h-4 w-4"
+                          strokeWidth={1.6}
+                          fill={isWishlisted ? 'currentColor' : 'none'}
+                        />
+                      </button>
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-[#24050F]/55 via-[#24050F]/12 to-transparent pb-3.5 pt-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                        <span className="rounded-full border border-[#E9CEB7]/55 bg-white/15 px-3.5 py-1 text-[9.5px] font-semibold tracking-[0.16em] text-white uppercase backdrop-blur-sm">
+                          Quick View
                         </span>
-                        {product.mrp && product.mrp > product.price && (
-                          <span className="text-[13px] text-[#6B4350]/75 line-through">
-                            ₹{product.mrp.toLocaleString('en-IN')}
-                          </span>
-                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-[10px] font-semibold tracking-[0.14em] text-[#9E6B4F] uppercase">
+                          {product.flowerName}
+                        </p>
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-[#450D20] tabular-nums">
+                          <Star className="h-2.5 w-2.5 fill-[#D69E2E] text-[#D69E2E]" />
+                          {product.rating.toFixed(1)}
+                        </span>
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          onQuickAdd(product);
-                          onOpenBag();
-                        }}
-                        className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap bg-[#8C1D40] px-3.5 text-[11px] font-semibold tracking-[0.1em] text-white uppercase transition-colors hover:bg-[#4E0F24]"
+                        onClick={() => onSelectProduct(product)}
+                        className="mt-1.5 text-left font-editorial text-[21px] leading-[1.22] text-[#2A1019] transition-colors group-hover:text-[#8C1D40]"
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Add</span>
+                        {product.name}
                       </button>
+                      <p className="mt-1 text-[11px] text-[#6B4350]">
+                        {seller ? seller.name : product.sourceLabel} · {delivery.isSameDay ? 'Same-day' : 'Next-day'}
+                      </p>
+
+                      <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#C89D7C]/22 pt-4">
+                        <div className="flex items-baseline gap-2 tabular-nums">
+                          <span className="font-editorial text-[22px] font-medium text-[#2A1019]">
+                            ₹{product.price.toLocaleString('en-IN')}
+                          </span>
+                          {product.mrp && product.mrp > product.price && (
+                            <span className="text-[12.5px] text-[#6B4350]/65 line-through">
+                              ₹{product.mrp.toLocaleString('en-IN')}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAddFeedback(product)}
+                          className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[10.5px] font-semibold tracking-[0.12em] uppercase transition-all ${
+                            isAdded
+                              ? 'bg-[#2E6A4E] text-white'
+                              : 'bg-gradient-to-r from-[#2D0613] to-[#6E1734] text-white hover:brightness-110'
+                          }`}
+                        >
+                          {isAdded ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                          <span>{isAdded ? 'Added' : 'Add'}</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </div>
+                  </motion.article>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </section>
 
@@ -621,15 +783,18 @@ export function EditorialHomepage({
         onOpenMenu={onOpenMenu}
       />
 
-      {/* 04 · Occasions — Lush Blush Rose with Structured White Cards */}
-      <section className="editorial-wash-champagne border-b border-[#8C1D40]/16 py-20 sm:py-24">
+      {/* 04 · Occasions — Refined Icon Medallions & Live Counts */}
+      <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#8C1D40]/18 pb-7 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/30 pb-7 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                04 · Occasions
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  04 · Occasions
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 Gifts for every{' '}
                 <span className="italic text-[#8C1D40]">moment.</span>
               </h2>
@@ -637,94 +802,123 @@ export function EditorialHomepage({
             <button
               type="button"
               onClick={onOpenGiftFinder}
-              className="inline-flex h-10 items-center gap-2 whitespace-nowrap bg-white px-5 text-[12px] font-semibold tracking-[0.1em] text-[#8C1D40] uppercase border border-[#8C1D40]/20 transition-colors hover:bg-[#8C1D40] hover:text-white"
+              className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[#C89D7C]/50 bg-white px-5 text-[11px] font-semibold tracking-[0.12em] text-[#450D20] uppercase shadow-xs transition-colors hover:border-[#450D20] hover:bg-[#450D20] hover:text-white"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5 text-[#9E6B4F]" />
               <span>Help Me Choose</span>
             </button>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {occasionCards.map((occ) => (
-              <button
-                key={occ.id}
-                type="button"
-                onClick={() => onOpenMenu({ occasion: occ.label })}
-                className="editorial-card-white group flex items-center justify-between gap-4 p-5 text-left sm:p-6"
-              >
-                <div className="min-w-0">
-                  <h3 className="font-editorial text-[22px] text-[#2D141C] transition-colors group-hover:text-[#8C1D40]">
-                    {occ.label}
-                  </h3>
-                  <p className="mt-1 text-[12.5px] text-[#6B4350]">{occ.note}</p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1 text-right">
-                  <span className="tabular-nums text-[12.5px] font-semibold text-[#8C1D40]">
-                    {occ.minPriceLabel}
-                  </span>
-                  <ArrowRight className="h-4 w-4 text-[#8C1D40]/70 transition-transform group-hover:translate-x-1" />
-                </div>
-              </button>
-            ))}
+            {occasionCards.map((occ) => {
+              const Icon = getOccasionIcon(occ.id);
+              return (
+                <button
+                  key={occ.id}
+                  type="button"
+                  onClick={() => onOpenMenu({ occasion: occ.label })}
+                  className="editorial-card-white group flex items-center justify-between gap-4 p-5 text-left sm:p-6"
+                >
+                  <div className="flex min-w-0 items-center gap-4">
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#C89D7C]/40 bg-[#FBF6F3] text-[#6E1734] transition-colors group-hover:border-[#450D20] group-hover:bg-[#450D20] group-hover:text-[#F6D68B]">
+                      <Icon className="h-4 w-4" strokeWidth={1.7} />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="font-editorial text-[21px] leading-tight text-[#2A1019] transition-colors group-hover:text-[#8C1D40]">
+                        {occ.label}
+                      </h3>
+                      <p className="mt-0.5 truncate text-[12px] text-[#6B4350]">{occ.note}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+                    <span className="tabular-nums text-[12.5px] font-semibold text-[#6E1734]">
+                      {occ.minPriceLabel}
+                    </span>
+                    <span className="tabular-nums text-[10px] text-[#9E6B4F]">
+                      {occ.count} picks →
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* 05 · Bespoke Studio — Deep Velvet Wine-Rose Accent Band */}
-      <section className="editorial-rose-surface relative overflow-hidden text-white">
+      {/* 05 · Bespoke Studio — Deep Velvet Wine-Noir Band */}
+      <section className="editorial-rose-surface relative overflow-hidden border-y border-[#C89D7C]/30 text-white">
+        <div className="pointer-events-none absolute -right-24 top-10 h-96 w-96 rounded-full bg-[#C89D7C]/15 blur-3xl" />
         <div className="grid grid-cols-1 lg:grid-cols-12">
-          <div className="relative min-h-[340px] lg:col-span-7 lg:min-h-[500px]">
+          <div className="relative min-h-[340px] lg:col-span-7 lg:min-h-[520px]">
             <img
               src={TYING_IMAGE}
               alt="Florist hands tying a satin ribbon around a bespoke sunflower and blush rose bouquet"
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#4E0F24]/55" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#20040D]/65" />
           </div>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.7, ease: EDITORIAL_EASE }}
-            className="flex flex-col justify-center px-6 py-16 sm:px-12 lg:col-span-5 lg:px-14"
+            className="relative flex flex-col justify-center px-6 py-16 sm:px-12 lg:col-span-5 lg:px-14"
           >
-            <p className="text-[11px] font-semibold tracking-[0.2em] text-[#FCE4EA]">
-              05 · Bespoke Studio
-            </p>
-            <h2 className="font-editorial mt-3 text-[36px] leading-[1.08] tracking-[-0.02em] sm:text-[46px]">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[#D8B294]" />
+              <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#E9CEB7] uppercase">
+                05 · Bespoke Studio
+              </p>
+            </div>
+            <h2 className="font-editorial mt-4 text-[36px] leading-[1.06] tracking-[-0.02em] sm:text-[48px]">
               Your Flowers.
               <br />
               Your Palette.
               <br />
-              <span className="italic text-[#F7C7D4]">Your Story.</span>
+              <span className="italic text-[#F6D68B]">Your Story.</span>
             </h2>
-            <p className="mt-5 max-w-md text-[15px] leading-[1.7] text-white/85">
-              Pick your stems, colour palette, wrapping paper, satin ribbon, add-on chocolates, and a handwritten cotton card note step by step.
+            <p className="mt-5 max-w-md text-[14.5px] leading-[1.72] text-[#FBF6F3]/85">
+              Pick your stems, colour palette, wrapping paper, satin ribbon, add-on chocolates, and a handwritten cotton card note step by step with live preview.
             </p>
-            <div className="mt-8">
+            <div className="mt-6 flex flex-wrap gap-2 text-[11px] font-medium text-[#E9CEB7]">
+              <span className="rounded-full border border-[#E9CEB7]/35 bg-white/6 px-3 py-1">01 · Choose Stems</span>
+              <span className="rounded-full border border-[#E9CEB7]/35 bg-white/6 px-3 py-1">02 · Wrap &amp; Ribbon</span>
+              <span className="rounded-full border border-[#E9CEB7]/35 bg-white/6 px-3 py-1">03 · Free Note Card</span>
+            </div>
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <button
                 type="button"
                 onClick={onOpenBuilder}
-                className="inline-flex h-12 items-center gap-2.5 whitespace-nowrap bg-white px-7 text-[12px] font-semibold tracking-[0.14em] text-[#4E0F24] uppercase transition-colors hover:bg-[#FCE4EA]"
+                className="inline-flex h-12 items-center gap-2.5 whitespace-nowrap rounded-full bg-[#FBF6F3] px-7 text-[11.5px] font-semibold tracking-[0.14em] text-[#3A0A1A] uppercase shadow-lg transition-all hover:-translate-y-0.5 hover:bg-[#F7E5B8]"
               >
                 <span>Create Your Bouquet</span>
                 <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenGiftFinder}
+                className="inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-full border border-[#E9CEB7]/45 px-6 text-[11px] font-semibold tracking-[0.14em] text-white uppercase transition-colors hover:border-[#F6D68B] hover:bg-white/10"
+              >
+                <span>Guide Me</span>
               </button>
             </div>
           </motion.div>
         </div>
       </section>
 
-      {/* 06 · Gift Pairings — Crisp White Canvas */}
-      <section className="editorial-wash-ivory border-b border-[#8C1D40]/14 py-20 sm:py-24">
+      {/* 06 · Gift Pairings — Silk Porcelain Canvas with Direct Add */}
+      <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#8C1D40]/16 pb-7 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/26 pb-7 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                06 · Gift Pairings
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  06 · Gift Pairings
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 Flowers paired with{' '}
                 <span className="italic text-[#8C1D40]">gifts.</span>
               </h2>
@@ -732,7 +926,7 @@ export function EditorialHomepage({
             <button
               type="button"
               onClick={() => onOpenMenu({ section: 'combos' })}
-              className="editorial-link whitespace-nowrap text-[12px] font-semibold tracking-[0.14em] text-[#8C1D40] uppercase"
+              className="editorial-link whitespace-nowrap text-[11.5px] font-semibold tracking-[0.14em] text-[#450D20] uppercase hover:text-[#8C1D40]"
             >
               <span>View All Pairings</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -742,71 +936,103 @@ export function EditorialHomepage({
           <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {COMBO_PAIRINGS.map((combo, idx) => {
               const targetProduct = products.find((p) => p.id === combo.productId);
+              const isAdded = targetProduct ? justAddedId === targetProduct.id : false;
               return (
-                <motion.button
+                <motion.article
                   key={combo.title}
-                  type="button"
                   initial={{ opacity: 0, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.18 }}
+                  viewport={{ once: true, amount: 0.16 }}
                   transition={{ duration: 0.55, delay: idx * 0.05, ease: EDITORIAL_EASE }}
-                  onClick={() => {
-                    if (targetProduct) {
-                      onSelectProduct(targetProduct);
-                    } else {
-                      onOpenMenu({ section: 'combos' });
-                    }
-                  }}
-                  className="editorial-card-white group flex flex-col text-left"
+                  className="editorial-card-white group flex flex-col overflow-hidden text-left"
                 >
-                  <div className="aspect-[16/11] w-full overflow-hidden border-b border-[#8C1D40]/10 bg-[#FCE4EA]/65">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (targetProduct) {
+                        onSelectProduct(targetProduct);
+                      } else {
+                        onOpenMenu({ section: 'combos' });
+                      }
+                    }}
+                    className="relative aspect-[16/11] w-full overflow-hidden border-b border-[#C89D7C]/20 bg-[#F6E9ED]/65"
+                  >
                     <img
                       src={combo.image}
-                      alt={combo.title}
+                      alt={`${combo.title} curated gifting set`}
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                     />
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between p-5">
+                  </button>
+                  <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
                     <div>
-                      <h3 className="font-editorial text-[21px] text-[#2D141C] group-hover:text-[#8C1D40]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (targetProduct) {
+                            onSelectProduct(targetProduct);
+                          } else {
+                            onOpenMenu({ section: 'combos' });
+                          }
+                        }}
+                        className="text-left font-editorial text-[22px] leading-snug text-[#2A1019] transition-colors group-hover:text-[#8C1D40]"
+                      >
                         {combo.title}
-                      </h3>
+                      </button>
                       <p className="mt-1 text-[13px] text-[#6B4350]">{combo.subtitle}</p>
                     </div>
                     {targetProduct && (
-                      <div className="mt-4 flex items-center justify-between border-t border-[#8C1D40]/12 pt-3 text-[12.5px]">
-                        <span className="tabular-nums font-semibold text-[#8C1D40]">
-                          ₹{targetProduct.price.toLocaleString('en-IN')}
-                        </span>
-                        <span className="font-medium text-[#6B4350] group-hover:text-[#8C1D40]">
-                          View pairing →
-                        </span>
+                      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#C89D7C]/24 pt-4">
+                        <div className="flex items-baseline gap-2 tabular-nums">
+                          <span className="font-editorial text-[22px] font-medium text-[#2A1019]">
+                            ₹{targetProduct.price.toLocaleString('en-IN')}
+                          </span>
+                          {targetProduct.mrp && targetProduct.mrp > targetProduct.price && (
+                            <span className="text-[12px] text-[#6B4350]/65 line-through">
+                              ₹{targetProduct.mrp.toLocaleString('en-IN')}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAddFeedback(targetProduct)}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[10.5px] font-semibold tracking-[0.12em] uppercase transition-all ${
+                            isAdded
+                              ? 'bg-[#2E6A4E] text-white'
+                              : 'border border-[#450D20]/30 bg-white text-[#450D20] hover:border-[#450D20] hover:bg-[#450D20] hover:text-white'
+                          }`}
+                        >
+                          {isAdded ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                          <span>{isAdded ? 'Added' : 'Add Set'}</span>
+                        </button>
                       </div>
                     )}
                   </div>
-                </motion.button>
+                </motion.article>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* 07 · Personalised Gifts — Lush Blush Rose with White Cards */}
-      <section className="editorial-wash-champagne border-b border-[#8C1D40]/16 py-20 sm:py-24">
+      {/* 07 · Personalised Gifts — Soft Blush Atelier Band */}
+      <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/30 pb-7 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                07 · Personalised Gifts
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  07 · Personalised Gifts
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 Thoughtfully{' '}
                 <span className="italic text-[#8C1D40]">yours.</span>
               </h2>
             </div>
             <p className="max-w-sm text-[13px] leading-relaxed text-[#6B4350]">
-              Handwritten cotton cards are included with every bouquet; custom prints and keepsake frames include a preview step before dispatch.
+              Handwritten cotton cards are included free with every bouquet; custom prints and keepsake frames include a preview step before dispatch.
             </p>
           </div>
 
@@ -819,56 +1045,71 @@ export function EditorialHomepage({
                 className="editorial-card-white group flex flex-col p-6 text-left"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="tabular-nums text-[12px] font-semibold tracking-[0.14em] text-[#8C1D40]">
+                  <span className="tabular-nums font-editorial text-[14px] italic text-[#9E6B4F]">
                     {item.num}
                   </span>
-                  <ArrowUpRight className="h-4 w-4 text-[#8C1D40]/65 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#8C1D40]" />
+                  <ArrowUpRight className="h-4 w-4 text-[#9E6B4F] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#450D20]" />
                 </div>
-                <h3 className="font-editorial mt-3 text-[22px] text-[#2D141C] group-hover:text-[#8C1D40]">
+                <h3 className="font-editorial mt-3.5 text-[23px] text-[#2A1019] group-hover:text-[#8C1D40]">
                   {item.name}
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-[1.55] text-[#6B4350]">{item.note}</p>
+                <p className="mt-auto pt-4 text-[12px] font-semibold text-[#6E1734] tabular-nums">
+                  {item.price === 0 ? 'Complimentary with bouquets' : `Starting ₹${item.price}`}
+                </p>
               </button>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 08 · Plants & Green Living — Crisp White Canvas */}
-      <section className="editorial-wash-ivory border-b border-[#8C1D40]/14 py-20 sm:py-24">
+      {/* 08 · Plants & Green Living — Silk Porcelain Canvas */}
+      <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-12 px-4 sm:px-8 lg:grid-cols-12 lg:gap-16 lg:px-10">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
-            className="border border-[#8C1D40]/14 bg-white/94 p-7 shadow-[0_22px_48px_-30px_rgba(140,29,64,0.25)] sm:p-10 lg:col-span-5"
+            className="rounded-3xl border border-[#C89D7C]/35 bg-white/95 p-7 shadow-[0_24px_54px_-30px_rgba(42,16,25,0.3)] sm:p-10 lg:col-span-5"
           >
-            <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-              08 · Plants &amp; Vases
-            </p>
-            <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[#C89D7C]" />
+              <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                08 · Plants &amp; Vases
+              </p>
+            </div>
+            <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
               Living greens that{' '}
               <span className="italic text-[#8C1D40]">last.</span>
             </h2>
-            <p className="mt-5 text-[15px] leading-[1.7] text-[#6B4350]">
+            <p className="mt-5 text-[14.5px] leading-[1.72] text-[#6B4350]">
               From trailing indoor pothos and compact white peace lilies to stoneware orchid vases and sculptural succulents — gifts made to brighten homes well beyond the occasion.
             </p>
-            <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-2.5 border-t border-[#8C1D40]/12 pt-5 text-[13px] font-medium text-[#2D141C]">
+            <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-2.5 border-t border-[#C89D7C]/24 pt-5 text-[13px] font-medium text-[#2A1019]">
               <li>· Indoor Plants</li>
               <li>· Flowering Plants</li>
               <li>· Succulents</li>
               <li>· Ceramic Planters</li>
               <li className="col-span-2">· Living Plant Gift Sets</li>
             </ul>
-            <button
-              type="button"
-              onClick={() => onOpenMenu({ section: 'lilies-orchids' })}
-              className="mt-8 inline-flex h-11 items-center gap-2 whitespace-nowrap bg-[#8C1D40] px-6 text-[12px] font-semibold tracking-[0.14em] text-white uppercase transition-colors hover:bg-[#4E0F24]"
-            >
-              <span>Discover Plants</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onOpenMenu({ section: 'plants-vases' })}
+                className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734] px-6 text-[11px] font-semibold tracking-[0.14em] text-white uppercase shadow-md transition-all hover:brightness-110"
+              >
+                <span>Discover Plants</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenMenu({ section: 'lilies-orchids' })}
+                className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[#C89D7C]/50 bg-white px-5 text-[11px] font-semibold tracking-[0.12em] text-[#450D20] uppercase transition-colors hover:border-[#450D20]"
+              >
+                <span>Shop Vases</span>
+              </button>
+            </div>
           </motion.div>
 
           <motion.div
@@ -878,12 +1119,12 @@ export function EditorialHomepage({
             transition={{ duration: 0.75, ease: EDITORIAL_EASE }}
             className="lg:col-span-7"
           >
-            <div className="overflow-hidden border border-[#8C1D40]/16 bg-[#FCE4EA] p-3 sm:p-4">
+            <div className="overflow-hidden rounded-3xl border border-[#C89D7C]/45 bg-gradient-to-b from-white to-[#F2E7E2] p-3 shadow-[0_32px_62px_-28px_rgba(42,16,25,0.38)] sm:p-4">
               <img
                 src={PLANTS_IMAGE}
                 alt="Curated indoor plants including trailing pothos, peace lily and succulents in matte ceramic and terracotta planters on a warm travertine ledge"
                 referrerPolicy="no-referrer"
-                className="aspect-[4/3] w-full border border-white object-cover"
+                className="aspect-[4/3] w-full rounded-2xl object-cover"
               />
             </div>
           </motion.div>

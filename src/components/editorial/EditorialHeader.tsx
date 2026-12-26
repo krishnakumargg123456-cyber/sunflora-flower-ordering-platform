@@ -96,10 +96,16 @@ export function EditorialHeader({
   const [activeMega, setActiveMega] = useState<MegaMenuKey>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(docHeight > 0 ? Math.min(1, Math.max(0, y / docHeight)) : 0);
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -134,15 +140,15 @@ export function EditorialHeader({
       className="fixed left-0 right-0 top-0 z-50 w-full"
       onMouseLeave={() => setActiveMega(null)}
     >
-      {/* Crisp White & Deep Rose Unified Header */}
+      {/* Crisp Silk Porcelain & Velvet Wine Unified Header */}
       <header
         className={`relative border-b transition-all duration-300 ${
           scrolled || activeMega
-            ? 'border-[#8C1D40]/18 bg-white/95 shadow-[0_12px_32px_-22px_rgba(140,29,64,0.38)] backdrop-blur-md'
-            : 'border-[#8C1D40]/12 bg-white/90 backdrop-blur-md'
+            ? 'border-[#C89D7C]/35 bg-[#FBF6F3]/96 shadow-[0_16px_38px_-24px_rgba(42,16,25,0.42)] backdrop-blur-xl'
+            : 'border-[#C89D7C]/22 bg-[#FBF6F3]/92 backdrop-blur-lg'
         }`}
       >
-        {/* Slim Deep Rose Dispatch Strip */}
+        {/* Slim Velvet Wine Dispatch Strip */}
         <AnimatePresence initial={false}>
           {announcementVisible && (
             <motion.div
@@ -150,25 +156,26 @@ export function EditorialHeader({
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.25 }}
-              className="overflow-hidden bg-[#8C1D40] text-white"
+              className="overflow-hidden bg-gradient-to-r from-[#24050F] via-[#4E0F24] to-[#24050F] text-[#FBF6F3]"
             >
               <div className="mx-auto flex h-7 max-w-[1440px] items-center justify-between px-4 sm:px-8">
                 <div className="hidden w-5 sm:block" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => onOpenMenu({ section: 'all' })}
-                  className="group inline-flex items-center gap-2 whitespace-nowrap text-[10.5px] font-medium tracking-[0.14em] text-white/95 hover:text-white"
+                  className="group inline-flex items-center gap-2 whitespace-nowrap text-[10.5px] font-medium tracking-[0.14em] text-[#FBF6F3]/95 hover:text-[#F6D68B]"
                 >
+                  <Sparkles className="h-3 w-3 shrink-0 text-[#F6D68B]" />
                   <span className="truncate">
-                    {activeCity.name} Studio · Fresh Roses, Thoughtful Gifts &amp; Same-Day Delivery
+                    {activeCity.announcements[0] || `${activeCity.name} Studio · Same-Day Delivery before 6:30 PM · Code SUNFLORA10`}
                   </span>
-                  <ArrowRight className="h-3 w-3 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
+                  <ArrowRight className="h-3 w-3 shrink-0 text-[#E9CEB7] transition-transform duration-300 group-hover:translate-x-1" />
                 </button>
                 <button
                   type="button"
                   aria-label="Dismiss announcement"
                   onClick={() => setAnnouncementVisible(false)}
-                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-white/75 transition-colors hover:text-white"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-[#E9CEB7]/75 transition-colors hover:text-white"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -176,6 +183,13 @@ export function EditorialHeader({
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Scroll Progress Champagne Hairline */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-[#8C1D40] via-[#C89D7C] to-[#F6D68B] transition-transform duration-100"
+          style={{ transform: `scaleX(${scrollProgress})` }}
+        />
 
         <div className="mx-auto flex h-[64px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-10">
           {/* Left: Mobile Trigger + Approved Brand Logo */}
@@ -264,9 +278,9 @@ export function EditorialHeader({
               type="button"
               onClick={onOpenLocation}
               aria-label={`Delivery location: ${activeCity.name}${selectedPinZone ? ` ${selectedPinZone.pincode}` : ''}`}
-              className="hidden items-center gap-1.5 whitespace-nowrap shrink-0 border border-[#8C1D40]/20 bg-[#FFF5F7] px-3 py-1.5 text-[11.5px] font-medium text-[#8C1D40] transition-colors hover:border-[#8C1D40]/50 hover:bg-[#FCE4EA] sm:inline-flex"
+              className="hidden items-center gap-1.5 whitespace-nowrap shrink-0 rounded-full border border-[#C89D7C]/45 bg-white px-3.5 py-1.5 text-[11.5px] font-medium text-[#450D20] transition-colors hover:border-[#6E1734]/55 hover:bg-[#F6E9ED] sm:inline-flex"
             >
-              <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#9E6B4F]" strokeWidth={1.8} />
               <span>
                 {activeCity.name}
                 {selectedPinZone ? ` · ${selectedPinZone.pincode}` : ''}
@@ -280,7 +294,7 @@ export function EditorialHeader({
                 closeAll();
                 onOpenSearch();
               }}
-              className="inline-flex h-9 w-9 items-center justify-center text-[#2D141C] transition-colors hover:bg-[#FFF5F7] hover:text-[#8C1D40]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#2A1019] transition-colors hover:bg-[#F6E9ED] hover:text-[#6E1734]"
             >
               <Search className="h-[18px] w-[18px]" strokeWidth={1.7} />
             </button>
@@ -296,10 +310,10 @@ export function EditorialHeader({
                   onOpenLocation();
                 }
               }}
-              className={`hidden h-9 items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors sm:inline-flex ${
+              className={`hidden h-9 items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-full transition-colors sm:inline-flex ${
                 isSignedIn && authUser
-                  ? 'border border-[#8C1D40]/20 bg-[#FFF5F7] px-2.5 text-[12px] font-medium text-[#8C1D40] hover:border-[#8C1D40]/50 hover:bg-[#FCE4EA]'
-                  : 'w-9 text-[#2D141C] hover:bg-[#FFF5F7] hover:text-[#8C1D40]'
+                  ? 'border border-[#C89D7C]/45 bg-white px-2.5 text-[12px] font-medium text-[#450D20] hover:border-[#6E1734]/60 hover:bg-[#F6E9ED]'
+                  : 'w-9 text-[#2A1019] hover:bg-[#F6E9ED] hover:text-[#6E1734]'
               }`}
             >
               {isSignedIn && authUser ? (
@@ -307,15 +321,18 @@ export function EditorialHeader({
                   {authUser.photoUrl ? (
                     <img
                       src={authUser.photoUrl}
-                      alt={authUser.firstName}
-                      className="h-5 w-5 rounded-full object-cover"
+                      alt=""
+                      className="h-5 w-5 rounded-full object-cover ring-1 ring-[#C89D7C]/50"
                     />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#8C1D40] text-[10px] font-semibold text-white">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#450D20] to-[#8C1D40] text-[10px] font-semibold text-white"
+                    >
                       {authUser.firstName.charAt(0).toUpperCase()}
                     </span>
                   )}
-                  <span className="max-w-[76px] truncate">{authUser.firstName}</span>
+                  <span className="max-w-[92px] truncate">{authUser.firstName}</span>
                 </>
               ) : (
                 <User className="h-[18px] w-[18px]" strokeWidth={1.7} />
@@ -329,28 +346,32 @@ export function EditorialHeader({
                 closeAll();
                 onOpenLocation();
               }}
-              className="relative inline-flex h-9 items-center justify-center gap-1 px-1.5 text-[#2D141C] transition-colors hover:bg-[#FFF5F7] hover:text-[#8C1D40]"
+              className="relative inline-flex h-9 items-center justify-center gap-1 rounded-full px-2 text-[#2A1019] transition-colors hover:bg-[#F6E9ED] hover:text-[#6E1734]"
             >
               <Heart className="h-[18px] w-[18px]" strokeWidth={1.7} />
               {wishlistCount > 0 && (
-                <span className="tabular-nums text-[11px] font-semibold text-[#8C1D40]">
+                <span className="tabular-nums text-[11px] font-semibold text-[#6E1734]">
                   {wishlistCount}
                 </span>
               )}
             </button>
 
-            <button
+            <motion.button
+              key={cartCount}
               type="button"
+              initial={cartCount > 0 ? { scale: 1.12 } : false}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 18 }}
               aria-label={`Shopping bag (${cartCount} items)`}
               onClick={() => {
                 closeAll();
                 onOpenBag();
               }}
-              className="relative inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap shrink-0 bg-[#8C1D40] px-3 text-white transition-colors hover:bg-[#4E0F24]"
+              className="relative inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734] px-3.5 text-white shadow-[0_10px_22px_-10px_rgba(45,6,19,0.75)] transition-all hover:brightness-110"
             >
-              <ShoppingBag className="h-[16px] w-[16px]" strokeWidth={1.8} />
+              <ShoppingBag className="h-[15px] w-[15px] text-[#E9CEB7]" strokeWidth={1.8} />
               <span className="tabular-nums text-[12px] font-semibold">{cartCount}</span>
-            </button>
+            </motion.button>
           </div>
         </div>
 
@@ -691,7 +712,7 @@ export function EditorialHeader({
               </div>
 
               <div className="border-t border-[#8C1D40]/14 bg-white px-5 py-4 text-[12px] text-[#6B4350]">
-                Demo preview · {activeCity.name}, {activeCity.state}
+                {activeCity.name}, {activeCity.state} · Same-Day Delivery
               </div>
             </motion.aside>
           </div>

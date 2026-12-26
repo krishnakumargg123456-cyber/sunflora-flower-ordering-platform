@@ -1,8 +1,17 @@
 import 'dotenv/config';
-import express from 'express';
+import crypto from 'node:crypto';
+import express, { type Request } from 'express';
 import { z } from 'zod';
 import { CITY_REGISTRY, getCityById, lookupPinAcrossCities } from '../src/data/cities.js';
-import { STORE_PRODUCTS } from '../src/data/storeData.js';
+import {
+  BLOG_ARTICLES,
+  FAQS_LIST,
+  FLOWER_MENU_SECTIONS,
+  OCCASIONS_LIST,
+  ORDER_STAGES,
+  SAMPLE_REVIEWS,
+  STORE_PRODUCTS,
+} from '../src/data/storeData.js';
 import {
   isClerkBackendSecretConfigured,
   isClerkConfigured,
@@ -10,12 +19,115 @@ import {
   requireAuth,
   type AuthenticatedRequest,
 } from './auth.js';
-import { readDb, writeDb, type StoredOrder } from './db.js';
+import {
+  readDb,
+  writeDb,
+  type OrderStatus,
+  type PaymentMethod,
+  type StoredOrder,
+  type SunfloraDatabase,
+} from './db.js';
+
+function getEffectiveProducts(db: SunfloraDatabase) {
+  return STORE_PRODUCTS.map((p) => {
+    const ov = db.catalogOverrides[p.id];
+    if (!ov) return p;
+    const mathuraAvail = p.cityAvailability?.mathura;
+    return {
+      ...p,
+      ...(ov.price !== undefined ? { price: ov.price } : {}),
+      ...(ov.mrp !== undefined ? { mrp: ov.mrp === null ? undefined : ov.mrp } : {}),
+      ...(ov.isSeasonal !== undefined ? { isSeasonal: ov.isSeasonal } : {}),
+      cityAvailability: {
+        ...p.cityAvailability,
+        ...(mathuraAvail
+          ? {
+              mathura: {
+                ...mathuraAvail,
+                ...(ov.available !== undefined ? { available: ov.available } : {}),
+                ...(ov.sameDayEligible !== undefined
+                  ? { sameDayEligible: ov.sameDayEligible }
+                  : {}),
+              },
+            }
+          : {}),
+      },
+    };
+  });
+}
+
+function getEffectiveCities(db: SunfloraDatabase) {
+  return CITY_REGISTRY.map((c) => ({
+    ...c,
+    announcements: db.announcementOverride
+      ? [db.announcementOverride, ...c.announcements.slice(1)]
+      : c.announcements,
+    deliveryZones: c.deliveryZones.map((z) => {
+      const ov = db.zoneOverrides[z.pincode];
+      if (!ov) return z;
+      return {
+        ...z,
+        ...(ov.sameDay !== undefined ? { sameDay: ov.sameDay } : {}),
+        ...(ov.deliveryFee !== undefined ? { deliveryFee: ov.deliveryFee } : {}),
+        ...(ov.cutoff !== undefined ? { cutoff: ov.cutoff } : {}),
+      };
+    }),
+  }));
+}
+
+function stageIndexToStatus(stageIndex: number, cancelled?: boolean): OrderStatus {
+  if (cancelled) return 'cancelled';
+  if (stageIndex >= 6) return 'delivered';
+  if (stageIndex >= 5) return 'out_for_delivery';
+  if (stageIndex >= 4) return 'ready';
+  if (stageIndex >= 3) return 'preparing';
+  if (stageIndex >= 1) return 'confirmed';
+  return 'placed';
+}
+
+interface RawBodyRequest extends Request {
+  rawBody?: string;
+}
 
 const app = express();
 const PORT = Number(process.env.API_PORT || process.env.PORT || 5000);
 
-app.use(express.json({ limit: '1mb' }));
+function getRazorpayKeys() {
+  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  const configured = Boolean(
+    keyId &&
+      keySecret &&
+      /^rzp_(test|live)_/.test(keyId)
+  );
+  const mode: 'live' | 'test' | 'unconfigured' = !configured
+    ? 'unconfigured'
+    : keyId.startsWith('rzp_live_')
+      ? 'live'
+      : 'test';
+  return { keyId, keySecret, webhookSecret, configured, mode };
+}
+
+function timingSafeHexEqual(a: string, b: string): boolean {
+  try {
+    const bufA = Buffer.from(a, 'utf8');
+    const bufB = Buffer.from(b, 'utf8');
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+  } catch {
+    return false;
+  }
+}
+
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      (req as RawBodyRequest).rawBody = buf.toString('utf8');
+    },
+  })
+);
 
 // CORS for local development / separate frontend origin
 app.use((req, res, next) => {
@@ -25,7 +137,7 @@ app.use((req, res, next) => {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Razorpay-Signature');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
@@ -36,14 +148,17 @@ app.use((req, res, next) => {
 
 // ── Health & Public Config ───────────────────────────────────────────
 app.get('/api/health', (_req, res) => {
+  const rzp = getRazorpayKeys();
   res.json({
     ok: true,
     service: 'sunflora-api',
-    version: '1.0.0',
+    version: '1.1.0',
     city: 'Mathura',
     productsCount: STORE_PRODUCTS.length,
     clerkConfigured: isClerkConfigured(),
     clerkBackendReady: isClerkBackendSecretConfigured(),
+    razorpayConfigured: rzp.configured,
+    razorpayMode: rzp.mode,
     geminiConfigured: Boolean(
       process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'
     ),
@@ -72,13 +187,19 @@ app.get('/api/config', (_req, res) => {
 
 // ── Public Catalog & Delivery Zones ──────────────────────────────────
 app.get('/api/products', (req, res) => {
+  const db = readDb();
+  const products = getEffectiveProducts(db);
   const section = String(req.query.section || 'all').trim().toLowerCase();
   const q = String(req.query.q || '').trim().toLowerCase();
   const stemType = String(req.query.stemType || 'all').trim().toLowerCase();
   const occasion = String(req.query.occasion || '').trim().toLowerCase();
   const sameDay = String(req.query.sameDay || '').toLowerCase() === 'true';
+  const includeHidden = String(req.query.includeHidden || '').toLowerCase() === 'true';
 
-  const items = STORE_PRODUCTS.filter((p) => {
+  const items = products.filter((p) => {
+    if (!includeHidden && p.cityAvailability?.mathura && !p.cityAvailability.mathura.available) {
+      return false;
+    }
     if (section !== 'all' && p.menuSection.toLowerCase() !== section) return false;
     if (stemType !== 'all' && (p.stemType || '').toLowerCase() !== stemType) return false;
     if (occasion && !p.occasions.some((o) => o.toLowerCase() === occasion)) return false;
@@ -107,7 +228,8 @@ app.get('/api/products', (req, res) => {
 });
 
 app.get('/api/products/:id', (req, res) => {
-  const found = STORE_PRODUCTS.find((p) => p.id === req.params.id);
+  const db = readDb();
+  const found = getEffectiveProducts(db).find((p) => p.id === req.params.id);
   if (!found) {
     res.status(404).json({ ok: false, error: 'Arrangement not found.' });
     return;
@@ -115,10 +237,60 @@ app.get('/api/products/:id', (req, res) => {
   res.json({ ok: true, product: found });
 });
 
+app.get('/api/categories', (_req, res) => {
+  const db = readDb();
+  const products = getEffectiveProducts(db);
+  const categories = FLOWER_MENU_SECTIONS.map((sec) => {
+    const items = products.filter((p) => p.menuSection === sec.id);
+    const minPrice = items.length ? Math.min(...items.map((x) => x.price)) : null;
+    return {
+      ...sec,
+      count: items.length,
+      minPrice,
+    };
+  });
+  res.json({ ok: true, total: categories.length, categories });
+});
+
+app.get('/api/occasions', (_req, res) => {
+  const db = readDb();
+  const products = getEffectiveProducts(db);
+  const occasions = OCCASIONS_LIST.map((occ) => {
+    const items = products.filter((p) =>
+      p.occasions.some((o) => o.toLowerCase() === occ.label.toLowerCase())
+    );
+    const minPrice = items.length ? Math.min(...items.map((x) => x.price)) : null;
+    return {
+      ...occ,
+      count: items.length,
+      minPrice,
+    };
+  });
+  res.json({ ok: true, total: occasions.length, occasions });
+});
+
+app.get('/api/faqs', (_req, res) => {
+  res.json({ ok: true, total: FAQS_LIST.length, faqs: FAQS_LIST });
+});
+
+app.get('/api/journal', (_req, res) => {
+  res.json({ ok: true, total: BLOG_ARTICLES.length, articles: BLOG_ARTICLES });
+});
+
+app.get('/api/journal/:id', (req, res) => {
+  const found = BLOG_ARTICLES.find((a) => a.id === req.params.id);
+  if (!found) {
+    res.status(404).json({ ok: false, error: 'Article not found.' });
+    return;
+  }
+  res.json({ ok: true, article: found });
+});
+
 app.get('/api/cities', (_req, res) => {
+  const db = readDb();
   res.json({
     ok: true,
-    cities: CITY_REGISTRY,
+    cities: getEffectiveCities(db),
   });
 });
 
@@ -128,7 +300,9 @@ app.get('/api/pincode/:pin', (req, res) => {
     res.status(400).json({ ok: false, error: 'Enter a valid 6-digit Indian PIN code.' });
     return;
   }
-  const match = lookupPinAcrossCities(pin, CITY_REGISTRY);
+  const db = readDb();
+  const cities = getEffectiveCities(db);
+  const match = lookupPinAcrossCities(pin, cities);
   if (!match) {
     res.status(404).json({
       ok: false,
@@ -162,15 +336,106 @@ app.post('/api/newsletter', (req, res) => {
   }
   const db = readDb();
   const email = parsed.data.email.toLowerCase();
-  if (!db.newsletter.some((n) => n.email === email)) {
+  const alreadySubscribed = db.newsletter.some((n) => n.email === email);
+  if (!alreadySubscribed) {
     db.newsletter.push({ email, subscribedAt: new Date().toISOString() });
     writeDb(db);
   }
   res.json({
     ok: true,
-    message: 'Welcome to Studio Dispatches — you are subscribed!',
-    alreadySubscribed: false,
+    message: alreadySubscribed
+      ? 'You are already subscribed to Studio Dispatches.'
+      : 'Welcome to Studio Dispatches — you are subscribed!',
+    alreadySubscribed,
   });
+});
+
+app.get('/api/newsletter/status', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!email) {
+    res.status(400).json({ ok: false, error: 'email query parameter is required.' });
+    return;
+  }
+  const db = readDb();
+  res.json({
+    ok: true,
+    subscribed: db.newsletter.some((n) => n.email === email),
+  });
+});
+
+const contactSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name.').max(80),
+  email: z.string().trim().email('Enter a valid email address.'),
+  phone: z.string().trim().max(20).optional().default(''),
+  topic: z.string().trim().max(60).optional().default('General Inquiry'),
+  message: z.string().trim().min(8, 'Please share a few words about how we can help.').max(1200),
+});
+
+app.post('/api/contact', (req, res) => {
+  const parsed = contactSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid inquiry.' });
+    return;
+  }
+  const db = readDb();
+  const ticket = {
+    ticketId: `SUP-${Date.now().toString().slice(-6)}-${crypto.randomBytes(1).toString('hex').toUpperCase()}`,
+    ...parsed.data,
+    status: 'open' as const,
+    createdAt: new Date().toISOString(),
+  };
+  db.contacts = [ticket, ...db.contacts].slice(0, 200);
+  writeDb(db);
+  res.status(201).json({
+    ok: true,
+    ticketId: ticket.ticketId,
+    message: `Thank you, ${ticket.name}. Your message has been logged (${ticket.ticketId}).`,
+    ticket,
+  });
+});
+
+app.get('/api/reviews', (_req, res) => {
+  const db = readDb();
+  const combined = [
+    ...db.reviews.map((r) => ({
+      id: r.id,
+      name: r.name,
+      area: r.area,
+      product: r.product,
+      rating: r.rating,
+      text: r.text,
+      date: new Date(r.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
+      verified: r.verified,
+    })),
+    ...SAMPLE_REVIEWS.map((s) => ({ ...s, verified: false })),
+  ];
+  res.json({ ok: true, total: combined.length, reviews: combined });
+});
+
+const reviewSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your name.').max(60),
+  area: z.string().trim().min(2, 'Enter your area or city.').max(80),
+  product: z.string().trim().max(80).optional().default('SUNFLORA Bouquet'),
+  rating: z.number().int().min(1).max(5).default(5),
+  text: z.string().trim().min(10, 'Write at least 10 characters for your review.').max(500),
+});
+
+app.post('/api/reviews', optionalAuth, (req: AuthenticatedRequest, res) => {
+  const parsed = reviewSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid review.' });
+    return;
+  }
+  const db = readDb();
+  const created = {
+    id: `rev-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    ...parsed.data,
+    verified: Boolean(req.authUserId),
+    createdAt: new Date().toISOString(),
+  };
+  db.reviews = [created, ...db.reviews].slice(0, 200);
+  writeDb(db);
+  res.status(201).json({ ok: true, review: created });
 });
 
 const giftFinderSchema = z.object({
@@ -253,6 +518,14 @@ const customBouquetSchema = z.object({
     )
     .min(1),
   estimatedTotal: z.number().positive(),
+});
+
+app.get('/api/bouquets/custom', optionalAuth, (req: AuthenticatedRequest, res) => {
+  const db = readDb();
+  const list = req.authUserId
+    ? db.customBouquets.filter((b) => b.userId === req.authUserId)
+    : db.customBouquets.slice(0, 10);
+  res.json({ ok: true, bouquets: list });
 });
 
 app.post('/api/bouquets/custom', optionalAuth, (req: AuthenticatedRequest, res) => {
@@ -522,33 +795,808 @@ app.post('/api/wishlist/toggle', requireAuth, (req: AuthenticatedRequest, res) =
   res.json({ ok: true, added: !exists, wishlist: next });
 });
 
-// Orders
+// ── Real Payments, Pricing Engine & Order Fulfillment ────────────────
+const checkoutItemSchema = z.object({
+  id: z.string().min(1).max(160),
+  productId: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(160),
+  subtitle: z.string().trim().max(200).optional().default(''),
+  image: z.string().trim().max(600).optional().default(''),
+  unitPrice: z.number().nonnegative().optional(),
+  quantity: z.number().int().min(1).max(25),
+  note: z.string().trim().max(200).optional(),
+});
+
+const shippingAddressSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter recipient or buyer full name.').max(80),
+  phone: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\D/g, '').slice(-10))
+    .refine((v) => /^[6-9]\d{9}$/.test(v), 'Enter a valid 10-digit Indian mobile number.'),
+  email: z
+    .string()
+    .trim()
+    .email('Enter a valid email address.')
+    .or(z.literal(''))
+    .optional()
+    .default(''),
+  flat: z.string().trim().min(2, 'Enter house / flat / building details.').max(140),
+  street: z.string().trim().min(2, 'Enter street / colony / locality.').max(160),
+  landmark: z.string().trim().max(120).optional().default(''),
+  city: z.string().trim().min(2).max(60).optional().default('Mathura'),
+  state: z.string().trim().min(2).max(60).optional().default('Uttar Pradesh'),
+  pincode: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\D/g, ''))
+    .refine((v) => /^\d{6}$/.test(v), 'Enter a valid 6-digit Indian PIN code.'),
+  addressType: z.enum(['Home', 'Work', 'Other']).optional().default('Home'),
+});
+
+const quoteRequestSchema = z.object({
+  items: z.array(checkoutItemSchema).min(1, 'Your bag is empty.'),
+  pincode: z.string().trim().min(6).max(10),
+  couponCode: z.string().trim().max(40).optional().default(''),
+});
+
+const checkoutOrderSchema = z.object({
+  items: z.array(checkoutItemSchema).min(1, 'Your bag is empty.'),
+  shippingAddress: shippingAddressSchema,
+  recipientName: z.string().trim().max(80).optional().default(''),
+  deliveryDate: z.string().trim().min(1).max(40),
+  deliverySlot: z.string().trim().min(1).max(60),
+  couponCode: z.string().trim().max(40).optional().default(''),
+  preferredMethod: z.enum(['cod', 'upi', 'card', 'netbanking', 'razorpay']).optional().default('upi'),
+});
+
+function computeVerifiedOrderTotals(
+  rawItems: z.infer<typeof checkoutItemSchema>[],
+  rawPin: string,
+  rawCoupon: string,
+  db: SunfloraDatabase
+) {
+  const effectiveCities = getEffectiveCities(db);
+  const effectiveProducts = getEffectiveProducts(db);
+  const cleanedPin = rawPin.replace(/\D/g, '');
+  const pinMatch = lookupPinAcrossCities(cleanedPin, effectiveCities);
+  if (!pinMatch) {
+    return {
+      ok: false as const,
+      error: `PIN ${cleanedPin || rawPin} is outside our active delivery zones (${effectiveCities[0].deliveryZones.map((z) => z.pincode).join(', ')}).`,
+    };
+  }
+
+  const verifiedItems: StoredOrder['items'] = [];
+  let subtotal = 0;
+
+  for (const item of rawItems) {
+    const product = effectiveProducts.find((p) => p.id === item.productId);
+    if (product) {
+      const unitPrice = product.price;
+      subtotal += unitPrice * item.quantity;
+      verifiedItems.push({
+        id: item.id,
+        productId: product.id,
+        name: product.name,
+        subtitle: item.subtitle || product.sourceLabel,
+        image: product.image,
+        unitPrice,
+        quantity: item.quantity,
+        note: item.note,
+      });
+      continue;
+    }
+
+    // Support bespoke custom bouquets stored on backend or passed from builder
+    if (item.productId.startsWith('custom-') || item.productId.startsWith('bq-')) {
+      const saved = db.customBouquets.find((b) => b.id === item.productId);
+      const unitPrice = saved
+        ? Math.max(99, Math.round(saved.estimatedTotal))
+        : Math.max(199, Math.round(item.unitPrice ?? 0));
+      if (!unitPrice || unitPrice > 50000) {
+        return { ok: false as const, error: `Invalid price for custom item "${item.name}".` };
+      }
+      subtotal += unitPrice * item.quantity;
+      verifiedItems.push({
+        id: item.id,
+        productId: item.productId,
+        name: item.name,
+        subtitle: item.subtitle || 'Bespoke Studio Bouquet',
+        image: item.image || '/src/assets/images/sunflora_editorial_hero_1798115308305.jpg',
+        unitPrice,
+        quantity: item.quantity,
+        note: item.note,
+      });
+      continue;
+    }
+
+    return { ok: false as const, error: `Product "${item.name}" is no longer available.` };
+  }
+
+  const normalizedCoupon = (rawCoupon || '').trim().toUpperCase();
+  let discount = 0;
+  let appliedCoupon: string | undefined;
+  let couponMessage: string | undefined;
+  if (normalizedCoupon === 'SUNFLORA10') {
+    discount = Math.round(subtotal * 0.1);
+    appliedCoupon = 'SUNFLORA10';
+    couponMessage = 'SUNFLORA10 applied — 10% saved.';
+  } else if (normalizedCoupon.length > 0) {
+    couponMessage = `Promo code "${normalizedCoupon}" is invalid.`;
+  }
+
+  const freeAbove = pinMatch.zone.freeAbove;
+  const deliveryFee = subtotal >= freeAbove ? 0 : pinMatch.zone.deliveryFee;
+  const total = Math.max(0, subtotal - discount + deliveryFee);
+
+  return {
+    ok: true as const,
+    pinMatch,
+    verifiedItems,
+    subtotal,
+    discount,
+    appliedCoupon,
+    couponMessage,
+    deliveryFee,
+    freeAbove,
+    total,
+    amountPaise: total * 100,
+  };
+}
+
+function generateOrderId(): string {
+  const stamp = Date.now().toString().slice(-6);
+  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `SF-${stamp}-${rand}`;
+}
+
+function findOrderAcrossUsers(
+  db: SunfloraDatabase,
+  orderId: string
+): { userKey: string; index: number; order: StoredOrder } | null {
+  for (const [userKey, list] of Object.entries(db.orders)) {
+    const idx = list.findIndex((o) => o.orderId === orderId);
+    if (idx >= 0) {
+      return { userKey, index: idx, order: list[idx] };
+    }
+  }
+  return null;
+}
+
+app.get('/api/payments/config', (_req, res) => {
+  const rzp = getRazorpayKeys();
+  res.json({
+    ok: true,
+    currency: 'INR',
+    codEnabled: true,
+    codMaxAmount: 15000,
+    razorpayConfigured: rzp.configured,
+    mode: rzp.mode,
+    keyId: rzp.configured ? rzp.keyId : null,
+    webhookConfigured: Boolean(rzp.webhookSecret),
+    supportedMethods: ['upi', 'card', 'netbanking', 'cod'],
+    freeDeliveryAbove: 999,
+  });
+});
+
+app.post('/api/orders/quote', (req, res) => {
+  const parsed = quoteRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid quote request.' });
+    return;
+  }
+  const db = readDb();
+  const quote = computeVerifiedOrderTotals(
+    parsed.data.items,
+    parsed.data.pincode,
+    parsed.data.couponCode,
+    db
+  );
+  if (!quote.ok) {
+    res.status(400).json({ ok: false, error: quote.error });
+    return;
+  }
+  res.json({
+    ok: true,
+    subtotal: quote.subtotal,
+    discount: quote.discount,
+    appliedCoupon: quote.appliedCoupon ?? null,
+    couponMessage: quote.couponMessage ?? null,
+    deliveryFee: quote.deliveryFee,
+    freeAbove: quote.freeAbove,
+    total: quote.total,
+    amountPaise: quote.amountPaise,
+    zone: quote.pinMatch.zone,
+    city: {
+      id: quote.pinMatch.city.id,
+      name: quote.pinMatch.city.name,
+      state: quote.pinMatch.city.state,
+    },
+  });
+});
+
+app.post('/api/orders/cod', optionalAuth, (req: AuthenticatedRequest, res) => {
+  const parsed = checkoutOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid order details.' });
+    return;
+  }
+
+  const db = readDb();
+  const quote = computeVerifiedOrderTotals(
+    parsed.data.items,
+    parsed.data.shippingAddress.pincode,
+    parsed.data.couponCode,
+    db
+  );
+  if (!quote.ok) {
+    res.status(400).json({ ok: false, error: quote.error });
+    return;
+  }
+  if (quote.total > 15000) {
+    res.status(400).json({
+      ok: false,
+      error: 'Cash on Delivery is available up to ₹15,000. Please pay online for larger orders.',
+    });
+    return;
+  }
+
+  const userKey = req.authUserId ?? 'guest';
+  const orderId = generateOrderId();
+  const area = quote.pinMatch.zone.area.split('/')[0].trim();
+  const order: StoredOrder = {
+    orderId,
+    userId: req.authUserId,
+    placedAt: new Date().toISOString(),
+    city: quote.pinMatch.city.name,
+    pincode: quote.pinMatch.zone.pincode,
+    area,
+    deliveryDate: parsed.data.deliveryDate,
+    deliverySlot: parsed.data.deliverySlot,
+    recipientName: parsed.data.recipientName || parsed.data.shippingAddress.fullName,
+    customerPhone: parsed.data.shippingAddress.phone,
+    customerEmail: parsed.data.shippingAddress.email || req.authEmail || '',
+    shippingAddress: {
+      fullName: parsed.data.shippingAddress.fullName,
+      phone: parsed.data.shippingAddress.phone,
+      email: parsed.data.shippingAddress.email || req.authEmail || '',
+      flat: parsed.data.shippingAddress.flat,
+      street: parsed.data.shippingAddress.street,
+      landmark: parsed.data.shippingAddress.landmark,
+      area,
+      city: quote.pinMatch.city.name,
+      state: quote.pinMatch.city.state,
+      pincode: quote.pinMatch.zone.pincode,
+      addressType: parsed.data.shippingAddress.addressType,
+    },
+    items: quote.verifiedItems,
+    couponCode: quote.appliedCoupon,
+    subtotal: quote.subtotal,
+    discount: quote.discount,
+    deliveryFee: quote.deliveryFee,
+    total: quote.total,
+    paymentMethod: 'cod',
+    paymentProvider: 'cod',
+    paymentStatus: 'cod_pending',
+    orderStatus: 'confirmed',
+    stageIndex: 1,
+    cancelled: false,
+  };
+
+  db.orders[userKey] = [order, ...(db.orders[userKey] ?? [])].slice(0, 100);
+  writeDb(db);
+  res.status(201).json({ ok: true, order });
+});
+
+app.post('/api/payments/razorpay/create-order', optionalAuth, async (req: AuthenticatedRequest, res) => {
+  const parsed = checkoutOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid checkout details.' });
+    return;
+  }
+
+  const rzp = getRazorpayKeys();
+  if (!rzp.configured) {
+    res.status(503).json({
+      ok: false,
+      code: 'GATEWAY_NOT_CONFIGURED',
+      error:
+        'Live online gateway keys are not configured yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to .env to enable real UPI, Card & Netbanking payments, or place your order using Cash on Delivery.',
+    });
+    return;
+  }
+
+  const db = readDb();
+  const quote = computeVerifiedOrderTotals(
+    parsed.data.items,
+    parsed.data.shippingAddress.pincode,
+    parsed.data.couponCode,
+    db
+  );
+  if (!quote.ok) {
+    res.status(400).json({ ok: false, error: quote.error });
+    return;
+  }
+
+  const orderId = generateOrderId();
+  const basicAuth = Buffer.from(`${rzp.keyId}:${rzp.keySecret}`).toString('base64');
+
+  let rzpOrder: { id: string; amount: number; currency: string; status: string };
+  try {
+    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: quote.amountPaise,
+        currency: 'INR',
+        receipt: orderId,
+        notes: {
+          orderId,
+          city: quote.pinMatch.city.name,
+          pincode: quote.pinMatch.zone.pincode,
+          method: parsed.data.preferredMethod,
+        },
+      }),
+    });
+    const payload = (await rzpRes.json()) as {
+      id?: string;
+      amount?: number;
+      currency?: string;
+      status?: string;
+      error?: { description?: string };
+    };
+    if (!rzpRes.ok || !payload.id) {
+      res.status(502).json({
+        ok: false,
+        error: payload.error?.description ?? `Razorpay rejected order creation (${rzpRes.status}).`,
+      });
+      return;
+    }
+    rzpOrder = {
+      id: payload.id,
+      amount: payload.amount ?? quote.amountPaise,
+      currency: payload.currency ?? 'INR',
+      status: payload.status ?? 'created',
+    };
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unable to reach Razorpay API.',
+    });
+    return;
+  }
+
+  const userKey = req.authUserId ?? 'guest';
+  const area = quote.pinMatch.zone.area.split('/')[0].trim();
+  const preferredMethod: PaymentMethod = parsed.data.preferredMethod === 'cod' ? 'razorpay' : parsed.data.preferredMethod;
+
+  const order: StoredOrder = {
+    orderId,
+    userId: req.authUserId,
+    placedAt: new Date().toISOString(),
+    city: quote.pinMatch.city.name,
+    pincode: quote.pinMatch.zone.pincode,
+    area,
+    deliveryDate: parsed.data.deliveryDate,
+    deliverySlot: parsed.data.deliverySlot,
+    recipientName: parsed.data.recipientName || parsed.data.shippingAddress.fullName,
+    customerPhone: parsed.data.shippingAddress.phone,
+    customerEmail: parsed.data.shippingAddress.email || req.authEmail || '',
+    shippingAddress: {
+      fullName: parsed.data.shippingAddress.fullName,
+      phone: parsed.data.shippingAddress.phone,
+      email: parsed.data.shippingAddress.email || req.authEmail || '',
+      flat: parsed.data.shippingAddress.flat,
+      street: parsed.data.shippingAddress.street,
+      landmark: parsed.data.shippingAddress.landmark,
+      area,
+      city: quote.pinMatch.city.name,
+      state: quote.pinMatch.city.state,
+      pincode: quote.pinMatch.zone.pincode,
+      addressType: parsed.data.shippingAddress.addressType,
+    },
+    items: quote.verifiedItems,
+    couponCode: quote.appliedCoupon,
+    subtotal: quote.subtotal,
+    discount: quote.discount,
+    deliveryFee: quote.deliveryFee,
+    total: quote.total,
+    paymentMethod: preferredMethod,
+    paymentProvider: 'razorpay',
+    paymentStatus: 'pending',
+    orderStatus: 'placed',
+    razorpayOrderId: rzpOrder.id,
+    stageIndex: 0,
+    cancelled: false,
+  };
+
+  db.orders[userKey] = [order, ...(db.orders[userKey] ?? [])].slice(0, 100);
+  writeDb(db);
+
+  res.status(201).json({
+    ok: true,
+    keyId: rzp.keyId,
+    mode: rzp.mode,
+    razorpayOrderId: rzpOrder.id,
+    amount: rzpOrder.amount,
+    currency: rzpOrder.currency,
+    orderId,
+    order,
+  });
+});
+
+const verifyPaymentSchema = z.object({
+  orderId: z.string().trim().min(1),
+  razorpay_order_id: z.string().trim().min(1),
+  razorpay_payment_id: z.string().trim().min(1),
+  razorpay_signature: z.string().trim().min(1),
+});
+
+app.post('/api/payments/razorpay/verify', optionalAuth, (req: AuthenticatedRequest, res) => {
+  const parsed = verifyPaymentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: 'Missing payment verification fields.' });
+    return;
+  }
+
+  const rzp = getRazorpayKeys();
+  if (!rzp.configured) {
+    res.status(503).json({ ok: false, error: 'Razorpay gateway is not configured on the server.' });
+    return;
+  }
+
+  const db = readDb();
+  const match = findOrderAcrossUsers(db, parsed.data.orderId);
+  if (!match) {
+    res.status(404).json({ ok: false, error: 'Order not found for verification.' });
+    return;
+  }
+  if (match.order.razorpayOrderId !== parsed.data.razorpay_order_id) {
+    res.status(400).json({ ok: false, error: 'Payment order ID mismatch.' });
+    return;
+  }
+
+  const expected = crypto
+    .createHmac('sha256', rzp.keySecret)
+    .update(`${parsed.data.razorpay_order_id}|${parsed.data.razorpay_payment_id}`)
+    .digest('hex');
+
+  if (!timingSafeHexEqual(expected, parsed.data.razorpay_signature)) {
+    db.orders[match.userKey][match.index] = {
+      ...match.order,
+      paymentStatus: 'failed',
+      failureReason: 'Invalid cryptographic payment signature.',
+    };
+    writeDb(db);
+    res.status(400).json({ ok: false, error: 'Payment signature verification failed.' });
+    return;
+  }
+
+  const verifiedOrder: StoredOrder = {
+    ...match.order,
+    paymentStatus: 'paid',
+    orderStatus: 'confirmed',
+    razorpayPaymentId: parsed.data.razorpay_payment_id,
+    paidAt: new Date().toISOString(),
+    stageIndex: Math.max(match.order.stageIndex, 2),
+  };
+  db.orders[match.userKey][match.index] = verifiedOrder;
+  writeDb(db);
+
+  res.json({ ok: true, verified: true, order: verifiedOrder });
+});
+
+app.post('/api/payments/razorpay/fail', optionalAuth, (req: AuthenticatedRequest, res) => {
+  const orderId = String(req.body?.orderId || '').trim().toUpperCase();
+  const reason = String(req.body?.reason || 'Payment was declined or cancelled.').slice(0, 240);
+  if (!orderId) {
+    res.status(400).json({ ok: false, error: 'orderId is required.' });
+    return;
+  }
+  const db = readDb();
+  const match = findOrderAcrossUsers(db, orderId);
+  if (!match) {
+    res.status(404).json({ ok: false, error: 'Order not found.' });
+    return;
+  }
+  db.orders[match.userKey][match.index] = {
+    ...match.order,
+    paymentStatus: match.order.paymentStatus === 'paid' ? 'paid' : 'failed',
+    failureReason: reason,
+  };
+  writeDb(db);
+  res.json({ ok: true, order: db.orders[match.userKey][match.index] });
+});
+
+app.get('/api/orders/:orderId/invoice', (req, res) => {
+  const targetId = String(req.params.orderId || '').trim().toUpperCase();
+  const db = readDb();
+  const match = findOrderAcrossUsers(db, targetId);
+  if (!match) {
+    res.status(404).json({ ok: false, error: `Order ${targetId} not found.` });
+    return;
+  }
+  const o = match.order;
+  res.json({
+    ok: true,
+    invoice: {
+      invoiceNumber: `INV-${o.orderId}`,
+      issuedAt: o.placedAt,
+      seller: {
+        name: 'SUNFLORA — Flowers, Gifts & Happiness',
+        city: 'Mathura, Uttar Pradesh, India',
+        email: 'care@sunflora.in',
+        hours: '8 AM – 8 PM IST',
+      },
+      orderId: o.orderId,
+      recipientName: o.recipientName,
+      area: o.area,
+      city: o.city,
+      pincode: o.pincode,
+      deliveryDate: o.deliveryDate,
+      deliverySlot: o.deliverySlot,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      razorpayPaymentId: o.razorpayPaymentId ?? null,
+      items: o.items,
+      subtotal: o.subtotal,
+      discount: o.discount,
+      deliveryFee: o.deliveryFee,
+      total: o.total,
+      currency: 'INR',
+    },
+  });
+});
+
+app.patch('/api/orders/:orderId/status', (req, res) => {
+  const targetId = String(req.params.orderId || '').trim().toUpperCase();
+  const stageIndex = Number(req.body?.stageIndex);
+  if (!Number.isInteger(stageIndex) || stageIndex < 0 || stageIndex >= ORDER_STAGES.length) {
+    res.status(400).json({ ok: false, error: 'Valid stageIndex (0-6) is required.' });
+    return;
+  }
+  const db = readDb();
+  const match = findOrderAcrossUsers(db, targetId);
+  if (!match) {
+    res.status(404).json({ ok: false, error: 'Order not found.' });
+    return;
+  }
+  const updated: StoredOrder = {
+    ...match.order,
+    stageIndex,
+    cancelled: false,
+    orderStatus: stageIndexToStatus(stageIndex, false),
+  };
+  db.orders[match.userKey][match.index] = updated;
+  writeDb(db);
+  res.json({ ok: true, order: updated });
+});
+
+// ── Server-Backed Studio Admin Console APIs ──────────────────────────
+app.get('/api/admin/overview', (_req, res) => {
+  const db = readDb();
+  const products = getEffectiveProducts(db);
+  const cities = getEffectiveCities(db);
+  const allOrders = Object.values(db.orders)
+    .flat()
+    .sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
+  const revenue = allOrders
+    .filter((o) => !o.cancelled)
+    .reduce((s, o) => s + o.total, 0);
+
+  res.json({
+    ok: true,
+    stats: {
+      productsCount: products.length,
+      ordersCount: allOrders.length,
+      activeOrdersCount: allOrders.filter((o) => !o.cancelled && o.stageIndex < 6).length,
+      codOrdersCount: allOrders.filter((o) => o.paymentMethod === 'cod').length,
+      paidOnlineCount: allOrders.filter((o) => o.paymentStatus === 'paid').length,
+      totalOrderValue: revenue,
+      newsletterCount: db.newsletter.length,
+      contactsCount: db.contacts.length,
+      reviewsCount: db.reviews.length,
+    },
+    products,
+    cities,
+    orders: allOrders.slice(0, 100),
+    contacts: db.contacts.slice(0, 50),
+  });
+});
+
+const adminProductPatchSchema = z.object({
+  price: z.number().min(99).max(100000).optional(),
+  mrp: z.number().min(0).max(100000).nullable().optional(),
+  available: z.boolean().optional(),
+  sameDayEligible: z.boolean().optional(),
+  isSeasonal: z.boolean().optional(),
+});
+
+app.patch('/api/admin/products/:id', (req, res) => {
+  const parsed = adminProductPatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid product patch.' });
+    return;
+  }
+  if (!STORE_PRODUCTS.some((p) => p.id === req.params.id)) {
+    res.status(404).json({ ok: false, error: 'Product not found.' });
+    return;
+  }
+  const db = readDb();
+  db.catalogOverrides[req.params.id] = {
+    ...(db.catalogOverrides[req.params.id] ?? {}),
+    ...parsed.data,
+  };
+  writeDb(db);
+  const updated = getEffectiveProducts(db).find((p) => p.id === req.params.id);
+  res.json({ ok: true, product: updated });
+});
+
+app.patch('/api/admin/zones/:pincode', (req, res) => {
+  const pin = String(req.params.pincode || '').replace(/\D/g, '');
+  const baseCity = CITY_REGISTRY[0];
+  const baseZone = baseCity.deliveryZones.find((z) => z.pincode === pin);
+  if (!baseZone) {
+    res.status(404).json({ ok: false, error: 'Zone not found.' });
+    return;
+  }
+  const db = readDb();
+  const prev = db.zoneOverrides[pin] ?? {};
+  const nextSameDay =
+    typeof req.body?.sameDay === 'boolean'
+      ? req.body.sameDay
+      : !(prev.sameDay ?? baseZone.sameDay);
+  db.zoneOverrides[pin] = {
+    ...prev,
+    sameDay: nextSameDay,
+  };
+  writeDb(db);
+  res.json({ ok: true, pincode: pin, sameDay: nextSameDay, cities: getEffectiveCities(db) });
+});
+
+app.patch('/api/admin/announcement', (req, res) => {
+  const text = String(req.body?.text || '').trim().slice(0, 200);
+  if (!text) {
+    res.status(400).json({ ok: false, error: 'Announcement text cannot be empty.' });
+    return;
+  }
+  const db = readDb();
+  db.announcementOverride = text;
+  writeDb(db);
+  res.json({ ok: true, text, cities: getEffectiveCities(db) });
+});
+
+app.post('/api/admin/reset', (_req, res) => {
+  const db = readDb();
+  db.catalogOverrides = {};
+  db.zoneOverrides = {};
+  db.announcementOverride = null;
+  writeDb(db);
+  res.json({
+    ok: true,
+    products: getEffectiveProducts(db),
+    cities: getEffectiveCities(db),
+  });
+});
+
+app.post('/api/payments/razorpay/webhook', (req: RawBodyRequest, res) => {
+  const rzp = getRazorpayKeys();
+  const sig = String(req.headers['x-razorpay-signature'] || '');
+  if (!rzp.webhookSecret || !req.rawBody || !sig) {
+    res.status(400).json({ ok: false, error: 'Webhook verification unavailable.' });
+    return;
+  }
+  const expected = crypto
+    .createHmac('sha256', rzp.webhookSecret)
+    .update(req.rawBody)
+    .digest('hex');
+  if (!timingSafeHexEqual(expected, sig)) {
+    res.status(401).json({ ok: false, error: 'Invalid webhook signature.' });
+    return;
+  }
+
+  const event = req.body as {
+    event?: string;
+    payload?: {
+      payment?: {
+        entity?: {
+          id?: string;
+          order_id?: string;
+          error_description?: string;
+        };
+      };
+    };
+  };
+
+  const rzpOrderId = event.payload?.payment?.entity?.order_id;
+  const rzpPaymentId = event.payload?.payment?.entity?.id;
+  if (rzpOrderId) {
+    const db = readDb();
+    let changed = false;
+    for (const [userKey, list] of Object.entries(db.orders)) {
+      const idx = list.findIndex((o) => o.razorpayOrderId === rzpOrderId);
+      if (idx < 0) continue;
+      if (event.event === 'payment.captured' || event.event === 'order.paid') {
+        db.orders[userKey][idx] = {
+          ...list[idx],
+          paymentStatus: 'paid',
+          orderStatus: 'confirmed',
+          razorpayPaymentId: rzpPaymentId || list[idx].razorpayPaymentId,
+          paidAt: list[idx].paidAt || new Date().toISOString(),
+          stageIndex: Math.max(list[idx].stageIndex, 2),
+        };
+        changed = true;
+      } else if (event.event === 'payment.failed') {
+        db.orders[userKey][idx] = {
+          ...list[idx],
+          paymentStatus: 'failed',
+          failureReason: event.payload?.payment?.entity?.error_description || 'Payment failed.',
+        };
+        changed = true;
+      } else if (event.event === 'refund.processed') {
+        db.orders[userKey][idx] = {
+          ...list[idx],
+          paymentStatus: 'refunded',
+        };
+        changed = true;
+      }
+    }
+    if (changed) writeDb(db);
+  }
+
+  res.json({ ok: true });
+});
+
+app.get('/api/orders/track/:orderId', (req, res) => {
+  const targetId = String(req.params.orderId || '').trim().toUpperCase();
+  if (!targetId) {
+    res.status(400).json({ ok: false, error: 'Order ID is required.' });
+    return;
+  }
+  const db = readDb();
+  const match = findOrderAcrossUsers(db, targetId);
+  if (!match) {
+    res.status(404).json({ ok: false, error: `Order ${targetId} not found.` });
+    return;
+  }
+  const o = match.order;
+  // Return safe customer tracking view without exposing full street/private details publicly
+  res.json({
+    ok: true,
+    order: {
+      orderId: o.orderId,
+      placedAt: o.placedAt,
+      city: o.city,
+      pincode: o.pincode,
+      area: o.area,
+      deliveryDate: o.deliveryDate,
+      deliverySlot: o.deliverySlot,
+      recipientName: o.recipientName,
+      items: o.items,
+      subtotal: o.subtotal,
+      discount: o.discount,
+      deliveryFee: o.deliveryFee,
+      total: o.total,
+      paymentMethod: o.paymentMethod,
+      paymentProvider: o.paymentProvider,
+      paymentStatus: o.paymentStatus,
+      orderStatus: o.orderStatus,
+      razorpayPaymentId: o.razorpayPaymentId,
+      paidAt: o.paidAt,
+      stageIndex: o.stageIndex,
+      cancelled: o.cancelled,
+    },
+  });
+});
+
+// Orders (Authenticated History)
 app.get('/api/orders', requireAuth, (req: AuthenticatedRequest, res) => {
   const db = readDb();
   res.json({ ok: true, orders: db.orders[req.authUserId!] ?? [] });
-});
-
-app.post('/api/orders', requireAuth, (req: AuthenticatedRequest, res) => {
-  const order = req.body as StoredOrder | undefined;
-  if (!order || !order.orderId || !Array.isArray(order.items)) {
-    res.status(400).json({ ok: false, error: 'Valid order payload required.' });
-    return;
-  }
-  const userId = req.authUserId!;
-  const db = readDb();
-  const list = db.orders[userId] ?? [];
-  const cleanOrder: StoredOrder = {
-    ...order,
-    placedAt: order.placedAt || new Date().toISOString(),
-    stageIndex: typeof order.stageIndex === 'number' ? order.stageIndex : 1,
-    cancelled: Boolean(order.cancelled),
-  };
-  db.orders[userId] = [cleanOrder, ...list.filter((o) => o.orderId !== cleanOrder.orderId)].slice(
-    0,
-    50
-  );
-  writeDb(db);
-  res.status(201).json({ ok: true, order: cleanOrder, orders: db.orders[userId] });
 });
 
 app.post('/api/orders/:orderId/cancel', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -560,7 +1608,13 @@ app.post('/api/orders/:orderId/cancel', requireAuth, (req: AuthenticatedRequest,
     res.status(404).json({ ok: false, error: 'Order not found.' });
     return;
   }
-  list[idx] = { ...list[idx], cancelled: true };
+  const prev = list[idx];
+  list[idx] = {
+    ...prev,
+    cancelled: true,
+    orderStatus: 'cancelled',
+    paymentStatus: prev.paymentStatus === 'paid' ? 'refunded' : prev.paymentStatus === 'pending' ? 'failed' : prev.paymentStatus,
+  };
   db.orders[userId] = list;
   writeDb(db);
   res.json({ ok: true, order: list[idx], orders: list });
@@ -612,7 +1666,8 @@ app.use('/api', (_req, res) => {
 });
 
 app.listen(PORT, '0.0.0.0', () => {
+  const rzp = getRazorpayKeys();
   console.log(
-    `[sunflora-api] Running on http://localhost:${PORT} (clerk=${isClerkConfigured()}, secret=${isClerkBackendSecretConfigured()})`
+    `[sunflora-api] Running on http://localhost:${PORT} (clerk=${isClerkConfigured()}, secret=${isClerkBackendSecretConfigured()}, razorpay=${rzp.mode})`
   );
 });

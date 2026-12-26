@@ -1982,15 +1982,15 @@ export const OCCASIONS_LIST = [
 export const FAQS_LIST = [
   {
     q: 'How do I place an order on SUNFLORA?',
-    a: 'Open the Flower Shop, pick single stems, double sets, full bouquets, plants, or gift combos, select your Mathura delivery PIN and slot in the bag, and confirm your order. In this preview build, orders are saved locally as demo orders.',
+    a: 'Open the Flower Shop, pick single stems, double sets, full bouquets, plants, or gift combos, open your bag, and continue to our 4-step Checkout Slide to enter your delivery address, choose a time slot, and pay via UPI, Card, Netbanking, or Cash on Delivery.',
   },
   {
-    q: 'Are live online payments active yet?',
-    a: 'No — this preview runs in Demo Mode with no real payments charged. Verified Razorpay / UPI / card checkout and server-side order confirmation activate during production launch.',
+    q: 'Which payment methods are accepted?',
+    a: 'SUNFLORA supports Cash on Delivery (zero extra fee) immediately across eligible Mathura zones, plus online payments via UPI (Google Pay, PhonePe, Paytm, BHIM), Credit/Debit Cards, Netbanking, and Wallets processed securely through Razorpay once live keys are configured.',
   },
   {
     q: 'Where does SUNFLORA deliver and is same-day guaranteed?',
-    a: 'Our launch preview covers Mathura, Uttar Pradesh zones 281001, 281003, 281004, 281121, 281006, and 281201. Same-day delivery is offered only where both the zone and product are eligible before daily cutoff; specialty vases and outskirt zones use next-day slots.',
+    a: 'Our launch coverage includes Mathura, Uttar Pradesh zones 281001, 281003, 281004, 281121, 281006, and 281201. Same-day delivery is offered only where both the zone and product are eligible before daily cutoff; specialty vases and outskirt zones use next-day slots.',
   },
   {
     q: 'Can I customise bouquets or add a personal note?',
@@ -1998,7 +1998,7 @@ export const FAQS_LIST = [
   },
   {
     q: 'What is your seasonal availability, cancellation, and refund policy?',
-    a: 'Tulips, lavender, and bluebells are seasonal blooms subject to daily seller inventory. Unfulfilled or pre-preparation orders can be cancelled or modified; full payment refund workflows connect with live gateway launch.',
+    a: 'Tulips, lavender, and bluebells are seasonal blooms subject to daily seller inventory. Unfulfilled or pre-preparation orders can be cancelled or modified directly from your account; prepaid orders trigger Razorpay refund tracking automatically.',
   },
 ];
 
@@ -2012,7 +2012,24 @@ export const ORDER_STAGES = [
   'Delivered',
 ] as const;
 
-export interface DemoOrderRecord {
+export type PaymentMethod = 'cod' | 'upi' | 'card' | 'netbanking' | 'razorpay';
+export type PaymentStatus = 'cod_pending' | 'pending' | 'paid' | 'failed' | 'refunded';
+
+export interface ShippingAddressSnapshot {
+  fullName: string;
+  phone: string;
+  email?: string;
+  flat: string;
+  street: string;
+  landmark?: string;
+  area: string;
+  city: string;
+  state: string;
+  pincode: string;
+  addressType?: 'Home' | 'Work' | 'Other';
+}
+
+export interface OrderRecord {
   orderId: string;
   placedAt: string;
   city: string;
@@ -2021,13 +2038,35 @@ export interface DemoOrderRecord {
   deliveryDate: string;
   deliverySlot: string;
   recipientName: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  shippingAddress?: ShippingAddressSnapshot;
   items: CartItem[];
+  couponCode?: string;
   subtotal: number;
   discount: number;
   deliveryFee: number;
   total: number;
+  paymentMethod?: PaymentMethod;
+  paymentProvider?: 'cod' | 'razorpay';
+  paymentStatus?: PaymentStatus;
+  orderStatus?:
+    | 'placed'
+    | 'confirmed'
+    | 'preparing'
+    | 'ready'
+    | 'out_for_delivery'
+    | 'delivered'
+    | 'cancelled';
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  paidAt?: string;
   stageIndex: number;
+  cancelled?: boolean;
 }
+
+/** Alias kept for backward compatibility across existing imports */
+export type DemoOrderRecord = OrderRecord;
 
 export interface ComboShowcaseItem {
   id: string;
@@ -2154,7 +2193,7 @@ export const HOW_IT_WORKS_STEPS = [
 export const WHY_CHOOSE_ITEMS = [
   { title: 'Fresh Flower Selection', desc: 'Morning-cut blooms sourced from Sunflora Studio Mathura and local Braj florists.' },
   { title: 'Thoughtfully Packed Gifts', desc: 'Breathable linen wraps, satin ribbons and protective upright delivery sleeves.' },
-  { title: 'Secure Online Payments', desc: 'Safe checkout support planned via UPI, cards and verified payment gateways.' },
+  { title: 'Secure Online Payments', desc: 'UPI, Credit/Debit Cards, Netbanking & Cash on Delivery with server-side signature verification.' },
   { title: 'Convenient Delivery Scheduling', desc: 'Same-day delivery only in operationally eligible Mathura zones plus next-day slots.' },
   { title: 'Personalised Gift Options', desc: 'Include handwritten cotton cards, custom wrapping and thoughtful add-ons.' },
   { title: 'Customer Support', desc: 'Responsive local support from 8 AM to 8 PM IST for orders and gifting advice.' },
@@ -2193,89 +2232,239 @@ export const SAMPLE_REVIEWS = [
 export interface BlogArticle {
   id: string;
   title: string;
+  subtitle?: string;
   readTime: string;
   category: string;
   excerpt: string;
   image: string;
+  highlights?: Array<{ label: string; value: string }>;
   content: string[];
+  steps?: Array<{ num: string; title: string; detail: string; tip?: string }>;
+  flowerTips?: Array<{ name: string; life: string; tip: string }>;
+  mistakes?: Array<{ avoid: string; instead: string }>;
+  proRecipe?: { title: string; ingredients: string[]; note: string };
+  closingQuote?: string;
 }
 
 export const BLOG_ARTICLES: BlogArticle[] = [
   {
     id: 'flower-care',
     title: 'Flower Care: Keep Bouquets Fresh Longer',
-    readTime: '3 min read',
-    category: 'Flower Care',
-    excerpt: 'Simple stem trimming, cool water, and sunlight habits for longer-lasting blooms.',
+    subtitle: 'Our Mathura studio’s complete day-by-day ritual to double the vase life of hand-tied blooms — even in warm Indian afternoons.',
+    readTime: '4 min read',
+    category: 'Flower Care Guide',
+    excerpt: 'Diagonally trimmed stems, cool clean water, smart placement, and simple kitchen care that keeps bouquets crisp for 7–10 days.',
     image: '/src/assets/images/product_sunflower_radiance_1798097328262.jpg',
-    content: [
-      'Trim 1–2 cm off every stem diagonally with clean shears before placing them into fresh, cool water.',
-      'Remove leaves that sit below the waterline and refresh the vase water every 48 hours to keep stems crisp and clear.',
-      'Keep cut arrangements away from harsh midday sun, ceiling fans, and ripening fruit bowls.',
+    highlights: [
+      { label: 'Expected Vase Life', value: '7–10 Days' },
+      { label: 'Water Refresh', value: 'Every 48 Hours' },
+      { label: 'Ideal Room Temp', value: '18°C – 24°C' },
     ],
+    content: [
+      'Every SUNFLORA bouquet is conditioned at 5 AM before delivery — yet the first ten minutes after it reaches your hands decide whether your blooms fade in three days or stay crisp for over a week.',
+      'Follow this simple five-step studio ritual once your arrangement arrives. No expensive florist tools required — just clean scissors, fresh water, and a calm shaded corner.',
+    ],
+    steps: [
+      {
+        num: '01',
+        title: 'Clean the Vase Thoroughly',
+        detail: 'Wash your vase with mild dish soap and rinse completely before filling it two-thirds full with cool, filtered water.',
+        tip: 'Bacteria from an unwashed vase blocks stems within hours — if it isn’t clean enough to drink from, wash it again.',
+      },
+      {
+        num: '02',
+        title: 'Trim 1–2 cm Diagonally',
+        detail: 'Using sharp, clean shears (or a knife, never blunt scissors that crush the stem), cut 1–2 cm off every stem at a 45° angle right before placing it in water.',
+        tip: 'Re-trim 1 cm every 2 days whenever you change the water so stems keep drinking freely.',
+      },
+      {
+        num: '03',
+        title: 'Strip All Lower Leaves',
+        detail: 'Gently remove any leaves, thorns, or stray petals that would sit below the waterline. Submerged foliage decays fast and turns water cloudy.',
+        tip: 'For roses, leave the upper guard petals intact — they protect the inner bloom while it opens.',
+      },
+      {
+        num: '04',
+        title: 'Choose Cool, Indirect Light',
+        detail: 'Place your vase in bright, indirect daylight — away from harsh midday sun, direct ceiling fan airflow, AC vents, and ripening fruit bowls.',
+        tip: 'Bananas, apples, and tomatoes release ethylene gas, which silently ages petals twice as fast.',
+      },
+      {
+        num: '05',
+        title: 'Refresh Water & Prune Spent Blooms',
+        detail: 'Dump old water every 48 hours, rinse the vase, add cool water, and lift out any wilted single bloom so the rest stay vibrant.',
+        tip: 'If a rose droops slightly, wrap it loosely in damp newspaper and rest the freshly cut stem in deep cool water for 2 hours to revive.',
+      },
+    ],
+    flowerTips: [
+      {
+        name: 'Garden & Crimson Roses',
+        life: '6–8 days',
+        tip: 'Keep water cool and remove outer papery guard petals only after buds begin opening.',
+      },
+      {
+        name: 'Golden Sunflowers',
+        life: '7–9 days',
+        tip: 'Heavy drinkers — check water level daily and swap water every 24–48 hours.',
+      },
+      {
+        name: 'Oriental & Asiatic Lilies',
+        life: '8–12 days',
+        tip: 'Gently pluck orange pollen anthers once open to prevent stains and extend bloom life.',
+      },
+      {
+        name: 'Blush Peonies',
+        life: '5–7 days',
+        tip: 'Cool rooms slow opening for longer enjoyment; lukewarm water helps tight buds open faster.',
+      },
+      {
+        name: 'Parrot & Spring Tulips',
+        life: '5–7 days',
+        tip: 'Use shallow cool water — tulips keep growing and gently curve toward morning light.',
+      },
+      {
+        name: 'Sacred Pink Lotus',
+        life: '4–5 days',
+        tip: 'Trim stems under water and mist outer petals lightly in warm Braj afternoons.',
+      },
+    ],
+    proRecipe: {
+      title: 'Natural Kitchen Flower Food (1 Litre Vase)',
+      ingredients: [
+        '1 teaspoon sugar — feeds opening buds',
+        '1 teaspoon white vinegar or fresh lemon juice — keeps water clear',
+        '2 drops mild clear bleach (optional) — slows bacterial buildup',
+      ],
+      note: 'Stir into cool filtered water every time you refresh your vase. Never add coins or crushed aspirin — balanced sugar and gentle acidity work far better.',
+    },
+    mistakes: [
+      {
+        avoid: 'Direct midday sun or right beneath a ceiling fan',
+        instead: 'Bright indirect corner with still, cool room air',
+      },
+      {
+        avoid: 'Crushing woody stems with blunt kitchen scissors',
+        instead: 'One crisp 45° diagonal cut with clean sharp shears',
+      },
+      {
+        avoid: 'Topping up cloudy old water without rinsing',
+        instead: 'Empty, rinse vase & refill fresh cool water every 48 hrs',
+      },
+      {
+        avoid: 'Placing blooms next to apples, bananas or mangoes',
+        instead: 'Keep arrangements at least 1–2 metres away from fruit bowls',
+      },
+    ],
+    closingQuote: 'Treat fresh blooms like guests in your home — cool water, gentle light, and a quiet moment of attention every second morning.',
   },
   {
     id: 'rose-colour-guide',
     title: 'Rose Colour Guide for Every Gesture',
-    readTime: '2 min read',
+    subtitle: 'Decode ruby crimson, soft blush, pearl ivory, and champagne tones before you choose your next bunch.',
+    readTime: '3 min read',
     category: 'Rose Colour Guide',
     excerpt: 'Choosing between ruby crimson, blush pink, and soft ivory garden roses.',
     image: '/src/assets/images/natural_bouquet_roses_1798103517664.jpg',
-    content: [
-      'Deep crimson and heirloom ruby roses express timeless devotion for anniversaries and milestone celebrations.',
-      'Blush pink garden roses convey warmth, gratitude, and gentle affection — equally suited for birthdays or thank-you notes.',
-      'Cream and ivory blooms bring serene restraint to weddings, housewarmings, and calm minimalist spaces.',
+    highlights: [
+      { label: 'Most Romantic', value: 'Ruby Crimson' },
+      { label: 'Most Versatile', value: 'Blush Garden' },
+      { label: 'Ceremonial Calm', value: 'Pearl Ivory' },
     ],
+    content: [
+      'Deep crimson and heirloom ruby roses express timeless devotion — ideal for anniversaries, milestone evenings, and moments when you want the flowers to carry full emotion.',
+      'Blush pink garden roses convey warmth, gratitude, and gentle affection — equally fitting for birthdays, thank-you gestures, and thoughtful surprise visits.',
+      'Cream and ivory roses bring serene restraint to weddings, housewarmings, and minimalist interiors where texture and fragrance speak softly.',
+    ],
+    flowerTips: [
+      { name: 'Crimson / Ruby', life: '6–8 days', tip: 'Pair with eucalyptus and dark burgundy ribbon for classic romance.' },
+      { name: 'Blush Pink', life: '6–8 days', tip: 'Softens beautifully beside white peonies and cream linen wrap.' },
+      { name: 'Pearl Ivory', life: '6–8 days', tip: 'Effortless in stoneware vases for weddings and calm workspaces.' },
+    ],
+    closingQuote: 'When in doubt, pair two contrasting roses — crimson beside ivory says both passion and peace.',
   },
   {
     id: 'choosing-right-bouquet',
     title: 'Choosing the Right Bouquet',
+    subtitle: 'Match flower silhouette, stem count, wrap texture, and note card to the person receiving it.',
     readTime: '3 min read',
-    category: 'Choosing the Right Bouquet',
+    category: 'Bouquet Guide',
     excerpt: 'Match silhouette, stem count, and wrapping paper to the moment.',
     image: '/src/assets/images/hero_sunflora_bouquet_1798097326986.jpg',
-    content: [
-      'Start with the mood: bright sunflowers suit joyful milestones, while lavender and daisies create unhurried comfort.',
-      'Choose hand-tied linen wraps for effortless gifting and stoneware vase arrangements when sending to offices or homes without vases.',
-      'A concise handwritten cotton card elevates even a petite five-stem posy into a lasting memory.',
+    highlights: [
+      { label: 'Everyday Gesture', value: '1–2 Stems' },
+      { label: 'Celebration Pick', value: '9–16 Stems' },
+      { label: 'Grand Statement', value: '18–20+ Stems' },
     ],
+    content: [
+      'Start with the mood: bright golden sunflowers lift joyful milestones and congratulations, while lavender, chamomile, and Shasta daisies bring unhurried comfort.',
+      'Choose hand-tied linen wraps for effortless personal gifting, and reusable stoneware vase arrangements when sending to offices or homes where a vase may not be handy.',
+      'Even a single wrapped crimson rose or golden sunflower feels deeply intentional when paired with a concise handwritten cotton card.',
+    ],
+    steps: [
+      { num: '01', title: 'Read the Occasion Mood', detail: 'Celebratory moments love warm gold and coral; intimate moments favour velvet wine, blush, and ivory.' },
+      { num: '02', title: 'Match Format to Space', detail: 'Desk or hostel room? Pick a single stem or compact duo. Living room centerpiece? Choose a stoneware vase or velvet hatbox.' },
+      { num: '03', title: 'Finish with Honest Words', detail: 'Two sincere sentences on our cotton note card outlast every loud wrapper or discount tag.' },
+    ],
+    closingQuote: 'Size never measures thoughtfulness — proportion, freshness, and your handwritten words do.',
   },
   {
     id: 'seasonal-flower-guide',
     title: 'Seasonal Flower Guide in India',
+    subtitle: 'Understanding why tulips, peonies, lavender, and bluebells shift gently with North Indian seasons.',
     readTime: '3 min read',
-    category: 'Seasonal Flower Guide',
+    category: 'Seasonal Guide',
     excerpt: 'Why tulips, lavender, and bluebells shift with weather and daily supply.',
     image: '/src/assets/images/natural_bouquet_tulips_1798103516174.jpg',
-    content: [
-      'Cooler months bring the finest parrot tulips and delicate woodland bluebells, while hardy sunflowers shine through warmer seasons.',
-      'Because fresh blooms depend on morning harvests and partner florist capacity, rare varieties are always labeled as seasonal.',
-      'When a requested stem is temporarily unavailable, equal-or-higher value blooms in a matching palette preserve the composition.',
+    highlights: [
+      { label: 'Winter Jewels', value: 'Tulips & Peonies' },
+      { label: 'Year-Round Icons', value: 'Roses & Sunflowers' },
+      { label: 'Braj Heritage', value: 'Sacred Lotus' },
     ],
+    content: [
+      'Cooler months in Uttar Pradesh bring the finest arching parrot tulips, cloud hydrangeas, and woodland bluebells, while hardy sunflowers and crimson roses shine across warmer seasons.',
+      'Because fresh blooms follow real morning harvests and partner florist capacity, rare varieties are always labeled clearly as seasonal.',
+      'When a requested stem is temporarily unavailable, equal-or-higher value blooms in a matching palette preserve the composition and quality.',
+    ],
+    closingQuote: 'Buying in season always rewards you with fuller petals, stronger fragrance, and longer vase life.',
   },
   {
     id: 'gifting-inspiration',
     title: 'Gifting Inspiration Beyond the Bouquet',
+    subtitle: 'Pair morning-cut stems with eggless dark cocoa truffles, soy candles, and keepsakes they keep.',
     readTime: '2 min read',
-    category: 'Gifting Inspiration',
+    category: 'Gifting Ideas',
     excerpt: 'Thoughtful pairings combining fresh stems, truffles, and keepsakes.',
     image: '/src/assets/images/product_chocolate_hamper_1798097328828.jpg',
-    content: [
-      'Pair bright sunflowers with small-batch eggless dark cocoa truffles for a balanced birthday or congratulations gift.',
-      'Adding a soft cream plush keepsake or wax-sealed personal card creates a surprise remembered long after petals fade.',
+    highlights: [
+      { label: 'Classic Duo', value: 'Roses + Truffles' },
+      { label: 'Cozy Home Gift', value: 'Candle + Lilies' },
+      { label: 'Extra Touch', value: 'Wax-Sealed Card' },
     ],
+    content: [
+      'Pair bright sunflowers or crimson roses with small-batch eggless dark cocoa truffles for a balanced birthday or anniversary gift.',
+      'Adding a hand-poured damask rose soy candle or soft plush keepsake creates a layered surprise remembered long after the petals rest.',
+    ],
+    closingQuote: 'Flowers bring the first smile; the keepsake brings it back every evening after.',
   },
   {
     id: 'plant-care',
     title: 'Plant & Vase Arrangement Care',
-    readTime: '2 min read',
+    subtitle: 'Simple watering, light, and re-styling tips for living ceramic plants, orchids, and lilies.',
+    readTime: '3 min read',
     category: 'Plant Care',
     excerpt: 'How to care for orchids, lilies, and reusable ceramic vases at home.',
     image: '/src/assets/images/product_lilies_orchid_arrangement_1798097330625.jpg',
-    content: [
-      'Place lily and orchid arrangements in bright, indirect daylight and mist gently during dry afternoons.',
-      'Remove spent individual blossoms as new buds open sequentially over the week — and reuse the matte ceramic vase for future stems.',
+    highlights: [
+      { label: 'Sunlight', value: 'Bright Indirect' },
+      { label: 'Water Check', value: 'Top Soil Dry' },
+      { label: 'Reuse Vase', value: 'Wash & Restyle' },
     ],
+    content: [
+      'Place living pothos, peace lilies, and orchid arrangements in bright, indirect daylight and mist foliage lightly during dry afternoons.',
+      'Water only when the top 2 cm of potting mix feels dry to the touch — overwatering is far more harmful than a missed day.',
+      'Remove spent individual blossoms as new buds open sequentially over the week, and reuse the matte stoneware vase for fresh cut stems.',
+    ],
+    closingQuote: 'A living plant turns a single occasion into months of quiet green calm.',
   },
 ];
 

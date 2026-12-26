@@ -1,13 +1,22 @@
-import { useRef, useState } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
 import { sunfloraApi } from '../../lib/api';
 import {
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
   Check,
+  ChevronDown,
+  Clock,
+  Flower2,
   Gift,
+  Headphones,
   Heart,
+  PackageCheck,
+  PenTool,
+  ShieldCheck,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import {
   getSellerById,
@@ -17,6 +26,7 @@ import {
 import {
   APPROVED_LOGO_SRC,
   BLOG_ARTICLES,
+  FAQS_LIST,
   HOW_IT_WORKS_STEPS,
   PERSONALISED_ITEMS,
   SAMPLE_REVIEWS,
@@ -87,6 +97,71 @@ export function EditorialLowerSections({
   const [consent, setConsent] = useState(false);
   const [newsletterError, setNewsletterError] = useState('');
   const [newsletterJoined, setNewsletterJoined] = useState(false);
+  const [newsletterMsg, setNewsletterMsg] = useState('');
+  const [showAllArticles, setShowAllArticles] = useState(false);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+
+  // Live persisted guest reviews from backend
+  const [reviews, setReviews] = useState<
+    Array<{ id: string; name: string; area: string; product: string; rating: number; text: string; date: string; verified?: boolean }>
+  >(() => SAMPLE_REVIEWS.map((r) => ({ ...r, verified: false })));
+  const [reviewFormOpen, setReviewFormOpen] = useState(false);
+  const [revName, setRevName] = useState('');
+  const [revArea, setRevArea] = useState(activeCity.name);
+  const [revProduct, setRevProduct] = useState('Heirloom Ruby Rose Bunch');
+  const [revRating, setRevRating] = useState(5);
+  const [revText, setRevText] = useState('');
+  const [revBusy, setRevBusy] = useState(false);
+  const [revError, setRevError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    void sunfloraApi.getReviews().then((res) => {
+      if (!cancelled && res.ok && res.data?.reviews && res.data.reviews.length > 0) {
+        setReviews(res.data.reviews);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRevError('');
+    setRevBusy(true);
+    const res = await sunfloraApi.submitReview({
+      name: revName.trim(),
+      area: revArea.trim(),
+      product: revProduct.trim(),
+      rating: revRating,
+      text: revText.trim(),
+    });
+    setRevBusy(false);
+    if (!res.ok || !res.data?.review) {
+      setRevError(res.error ?? 'Could not save review right now.');
+      return;
+    }
+    const saved = res.data.review;
+    setReviews((prev) => [
+      {
+        id: saved.id,
+        name: saved.name,
+        area: saved.area,
+        product: saved.product,
+        rating: saved.rating,
+        text: saved.text,
+        date: 'Just now',
+        verified: false,
+      },
+      ...prev,
+    ]);
+    setRevName('');
+    setRevText('');
+    setReviewFormOpen(false);
+  };
+
+  const WHY_ICONS = [Flower2, PackageCheck, ShieldCheck, Clock, PenTool, Headphones];
 
   const handleCheckPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,22 +235,25 @@ export function EditorialLowerSections({
       setNewsletterError(res.error ?? 'Could not subscribe right now.');
       return;
     }
+    setNewsletterMsg(
+      res.data?.message || 'Welcome to Studio Dispatches — you are subscribed!'
+    );
     setNewsletterJoined(true);
     setEmail('');
   };
 
   return (
     <>
-      {/* 09 · Local Delivery — Lush Blush Rose Band */}
+      {/* 09 · Local Delivery — Silk Blush Band */}
       <section
         ref={deliveryRef}
         id="delivery-mathura"
-        className="editorial-wash-champagne border-b border-[#8C1D40]/16 py-20 sm:py-24"
+        className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24"
       >
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-12 px-4 sm:px-8 lg:grid-cols-12 lg:gap-16 lg:px-10">
           <div className="lg:col-span-6">
-            <div className="relative overflow-hidden border border-[#8C1D40]/14 bg-white p-3 shadow-[0_24px_54px_-32px_rgba(78,15,36,0.28)] sm:p-4">
-              <div className="overflow-hidden">
+            <div className="relative overflow-hidden rounded-3xl border border-[#C89D7C]/42 bg-gradient-to-b from-white to-[#F2E7E2] p-3 shadow-[0_32px_62px_-28px_rgba(42,16,25,0.38)] sm:p-4">
+              <div className="overflow-hidden rounded-2xl">
                 <motion.img
                   style={{ y: deliveryParallaxY }}
                   src={DELIVERY_PREP_IMAGE}
@@ -184,9 +262,10 @@ export function EditorialLowerSections({
                   className="aspect-[4/3] w-full scale-[1.06] object-cover"
                 />
               </div>
-              <p className="mt-3 text-[12px] text-[#6B4350]">
-                Sample studio dispatch preview · Upright hydration wraps &amp; handwritten cotton note card
-              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[11.5px] text-[#6B4350]">
+                <span>Upright hydration wraps &amp; handwritten cotton note card</span>
+                <span className="font-semibold text-[#6E1734]">Free above ₹999</span>
+              </div>
             </div>
           </div>
 
@@ -195,26 +274,29 @@ export function EditorialLowerSections({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
-            className="border border-[#8C1D40]/16 bg-white p-7 shadow-[0_24px_54px_-32px_rgba(140,29,64,0.28)] sm:p-10 lg:col-span-6"
+            className="rounded-3xl border border-[#C89D7C]/38 bg-white/96 p-7 shadow-[0_26px_54px_-30px_rgba(42,16,25,0.32)] sm:p-10 lg:col-span-6"
           >
-            <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-              09 · Local Delivery · {activeCity.name}
-            </p>
-            <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[#C89D7C]" />
+              <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                09 · Local Delivery · {activeCity.name}
+              </p>
+            </div>
+            <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
               Delivered right on{' '}
               <span className="italic text-[#8C1D40]">time.</span>
             </h2>
-            <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-[#6B4350]">
-              Every bouquet is prepared close to dispatch by our studio and sample local {activeCity.name} partner florists. Enter your PIN code to preview slot eligibility, cutoffs, and delivery fees.
+            <p className="mt-4 max-w-xl text-[14.5px] leading-[1.7] text-[#6B4350]">
+              Every bouquet is prepared close to dispatch by our studio and local {activeCity.name} partner florists. Enter your PIN code to check live slot eligibility, cutoffs, and delivery fees.
             </p>
 
             {/* PIN Code Checker */}
-            <form onSubmit={handleCheckPin} className="mt-8 max-w-lg">
+            <form onSubmit={handleCheckPin} className="mt-7 max-w-lg">
               <label
                 htmlFor="mathura-pin-checker"
-                className="block text-[11px] font-semibold tracking-[0.14em] text-[#2D141C]"
+                className="block text-[11px] font-semibold tracking-[0.14em] text-[#450D20] uppercase"
               >
-                Check {activeCity.name} PIN Availability (Preview Data)
+                Check {activeCity.name} PIN Availability
               </label>
               <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row">
                 <input
@@ -225,11 +307,11 @@ export function EditorialLowerSections({
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
                   placeholder="Enter 6-digit PIN (e.g. 281001)"
-                  className="h-12 flex-1 border border-[#8C1D40]/25 bg-[#FFF5F7] px-4 text-[14px] tabular-nums text-[#2D141C] placeholder:text-[#6B4350]/65 focus:border-[#8C1D40] focus:bg-white"
+                  className="h-12 flex-1 rounded-full border border-[#C89D7C]/48 bg-[#FBF6F3] px-5 text-[14px] tabular-nums text-[#2A1019] placeholder:text-[#6B4350]/65 focus:border-[#6E1734] focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap bg-[#8C1D40] px-6 text-[12px] font-semibold tracking-[0.14em] text-white uppercase transition-colors hover:bg-[#4E0F24]"
+                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734] px-7 text-[11px] font-semibold tracking-[0.14em] text-white uppercase shadow-md transition-all hover:brightness-110"
                 >
                   <span>Check Slot</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -239,22 +321,22 @@ export function EditorialLowerSections({
 
             {pinStatus ? (
               <div
-                className={`mt-4 max-w-lg border px-4 py-3 text-[13px] ${
+                className={`mt-4 max-w-lg rounded-2xl border px-4 py-3 text-[13px] ${
                   pinStatus.tone === 'ok'
-                    ? 'border-[#8C1D40]/25 bg-[#FFF5F7] text-[#8C1D40]'
+                    ? 'border-[#2E6A4E]/28 bg-[#F2F8F5] text-[#22543D]'
                     : pinStatus.tone === 'next'
-                      ? 'border-[#B42E57]/25 bg-[#FCE4EA]/60 text-[#2D141C]'
+                      ? 'border-[#C89D7C]/45 bg-[#FBF6F3] text-[#450D20]'
                       : 'border-[#8C1D40]/35 bg-[#FCE4EA] text-[#4E0F24]'
                 }`}
               >
                 <p className="font-semibold">{pinStatus.message}</p>
                 {pinStatus.detail && (
-                  <p className="mt-0.5 text-[12px] text-[#6B4350]">{pinStatus.detail}</p>
+                  <p className="mt-0.5 text-[12px] opacity-85">{pinStatus.detail}</p>
                 )}
               </div>
             ) : selectedPinZone ? (
-              <div className="mt-4 max-w-lg border border-[#8C1D40]/18 bg-[#FFF5F7] px-4 py-3 text-[13px] text-[#2D141C]">
-                <p className="font-semibold text-[#8C1D40]">
+              <div className="mt-4 max-w-lg rounded-2xl border border-[#C89D7C]/35 bg-[#FBF6F3] px-4 py-3 text-[13px] text-[#2A1019]">
+                <p className="font-semibold text-[#6E1734]">
                   Active zone: {selectedPinZone.area} · {selectedPinZone.pincode}
                 </p>
                 <p className="mt-0.5 text-[12px] text-[#6B4350]">
@@ -263,9 +345,9 @@ export function EditorialLowerSections({
               </div>
             ) : null}
 
-            {/* Quick Zone Selectors */}
-            <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#8C1D40]/12 pt-5 text-[12px]">
-              {activeCity.deliveryZones.slice(0, 4).map((zone) => {
+            {/* Minimal Zone Chips */}
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-[#E9DFD7] pt-5">
+              {activeCity.deliveryZones.map((zone) => {
                 const active = selectedPinZone?.pincode === zone.pincode;
                 return (
                   <button
@@ -280,10 +362,10 @@ export function EditorialLowerSections({
                         detail: `${zone.eta} · Cutoff ${zone.cutoff} · Fee ₹${zone.deliveryFee}.`,
                       });
                     }}
-                    className={`tabular-nums transition-colors ${
+                    className={`rounded-full px-3.5 py-1.5 text-[11.5px] tabular-nums transition-colors ${
                       active
-                        ? 'font-semibold text-[#8C1D40] underline underline-offset-4'
-                        : 'text-[#6B4350] hover:text-[#8C1D40]'
+                        ? 'bg-[#450D20] font-semibold text-white'
+                        : 'border border-[#E2D6CE] bg-white text-[#4A2230] hover:border-[#450D20]'
                     }`}
                   >
                     {zone.pincode} · {zone.area.split('/')[0].trim()}
@@ -295,15 +377,18 @@ export function EditorialLowerSections({
         </div>
       </section>
 
-      {/* 10 · How It Works — Crisp White Canvas */}
-      <section className="editorial-wash-ivory border-b border-[#8C1D40]/14 py-20 sm:py-24">
+      {/* 10 · How It Works — Elevated Editorial Steps */}
+      <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#8C1D40]/16 pb-7 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/26 pb-7 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                10 · How It Works
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  10 · How It Works
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 Thoughtful gifting,{' '}
                 <span className="italic text-[#8C1D40]">simplified.</span>
               </h2>
@@ -311,19 +396,23 @@ export function EditorialLowerSections({
             <button
               type="button"
               onClick={onOpenTracker}
-              className="editorial-link whitespace-nowrap text-[12px] font-semibold tracking-[0.14em] text-[#8C1D40] uppercase"
+              className="editorial-link whitespace-nowrap text-[11.5px] font-semibold tracking-[0.14em] text-[#450D20] uppercase hover:text-[#8C1D40]"
             >
-              <span>Track Demo Order{orderCount > 0 ? ` (${orderCount})` : ''}</span>
+              <span>Track Order{orderCount > 0 ? ` (${orderCount})` : ''}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="relative mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-[12%] right-[12%] top-11 hidden h-px bg-gradient-to-r from-transparent via-[#C89D7C]/65 to-transparent lg:block"
+            />
             {[
-              { num: '01', title: 'Discover', desc: `Explore fresh hand-tied flowers, curated hampers, plants and seasonal pairings for ${activeCity.name}.` },
-              { num: '02', title: 'Personalise', desc: 'Choose your bouquet size, linen wrap, satin ribbon, or add a handwritten cotton card note.' },
+              { num: '01', title: 'Discover', desc: `Explore fresh hand-tied flowers, hampers, plants and seasonal pairings for ${activeCity.name}.` },
+              { num: '02', title: 'Personalise', desc: 'Choose your bouquet wrap, satin ribbon, or add a handwritten cotton card note.' },
               { num: '03', title: 'We Prepare', desc: 'Morning stems are conditioned, arranged by hand and packed upright with hydration care.' },
-              { num: '04', title: 'Delivered with Care', desc: `Dispatched inside your chosen ${activeCity.name} time window — same-day where eligible, or scheduled.` },
+              { num: '04', title: 'Delivered', desc: `Dispatched inside your chosen ${activeCity.name} window with real-time order status.` },
             ].map((step, idx) => (
               <motion.div
                 key={step.num}
@@ -331,38 +420,41 @@ export function EditorialLowerSections({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ duration: 0.55, delay: idx * 0.08, ease: EDITORIAL_EASE }}
-                className="editorial-card-white p-6"
+                className="editorial-card-white relative p-6"
               >
-                <span className="inline-flex h-8 w-8 items-center justify-center bg-[#FCE4EA] tabular-nums text-[12px] font-semibold text-[#8C1D40]">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#2D0613] to-[#6E1734] tabular-nums text-[12px] font-semibold text-[#F6D68B] ring-4 ring-[#FBF6F3] shadow-sm">
                   {step.num}
                 </span>
-                <h3 className="font-editorial mt-4 text-[24px] text-[#2D141C]">{step.title}</h3>
-                <p className="mt-2.5 text-[14px] leading-[1.65] text-[#6B4350]">{step.desc}</p>
+                <h3 className="font-editorial mt-5 text-[24px] text-[#2A1019]">{step.title}</h3>
+                <p className="mt-2 text-[13.5px] leading-[1.68] text-[#6B4350]">{step.desc}</p>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 11 · Why Sunflora — Lush Blush Rose Band */}
-      <section className="editorial-wash-champagne border-b border-[#8C1D40]/16 py-20 sm:py-24">
+      {/* 11 · Why Sunflora — Silk Blush Band */}
+      <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
             <div className="lg:col-span-4">
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                11 · Why Sunflora
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  11 · Why Sunflora
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 The thought is what{' '}
                 <span className="italic text-[#8C1D40]">matters.</span>
               </h2>
-              <p className="mt-4 text-[14.5px] leading-[1.7] text-[#6B4350]">
+              <p className="mt-4 text-[14.5px] leading-[1.72] text-[#6B4350]">
                 We focus on honest stem freshness, natural materials, and transparent local delivery rather than loud discounts or plastic packaging.
               </p>
               <button
                 type="button"
                 onClick={() => onOpenInfo('about')}
-                className="editorial-link mt-7 whitespace-nowrap text-[12px] font-semibold tracking-[0.14em] text-[#8C1D40] uppercase"
+                className="editorial-link mt-7 whitespace-nowrap text-[11.5px] font-semibold tracking-[0.14em] text-[#450D20] uppercase hover:text-[#8C1D40]"
               >
                 <span>Read Our Standards</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -370,81 +462,92 @@ export function EditorialLowerSections({
             </div>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-8">
-              {WHY_CHOOSE_ITEMS.map((item, idx) => (
-                <motion.div
-                  key={item.title}
-                  initial={{ opacity: 0, y: 14 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.5, delay: idx * 0.05, ease: EDITORIAL_EASE }}
-                  className="editorial-card-white p-6"
-                >
-                  <h3 className="font-editorial text-[21px] text-[#2D141C]">{item.title}</h3>
-                  <p className="mt-2 text-[13.5px] leading-[1.65] text-[#6B4350]">{item.desc}</p>
-                </motion.div>
-              ))}
+              {WHY_CHOOSE_ITEMS.map((item, idx) => {
+                const Icon = WHY_ICONS[idx] ?? Sparkles;
+                return (
+                  <motion.div
+                    key={item.title}
+                    initial={{ opacity: 0, y: 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.5, delay: idx * 0.05, ease: EDITORIAL_EASE }}
+                    className="editorial-card-white p-6"
+                  >
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#C89D7C]/40 bg-[#FBF6F3] text-[#6E1734]">
+                      <Icon className="h-4 w-4" strokeWidth={1.7} />
+                    </span>
+                    <h3 className="font-editorial mt-4 text-[21px] text-[#2A1019]">{item.title}</h3>
+                    <p className="mt-1.5 text-[13.5px] leading-[1.65] text-[#6B4350]">{item.desc}</p>
+                  </motion.div>
+                );
+              })}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 12 · The Journal — Crisp White Canvas */}
-      <section className="editorial-wash-ivory border-b border-[#8C1D40]/14 py-20 sm:py-24">
+      {/* 12 · The Journal — All 6 Guides Toggle */}
+      <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
-          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#8C1D40]/16 pb-7 sm:flex-row sm:items-end">
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/26 pb-7 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                12 · The Journal
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[44px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  12 · The Journal
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[46px]">
                 Notes from the{' '}
                 <span className="italic text-[#8C1D40]">studio.</span>
               </h2>
             </div>
             <button
               type="button"
-              onClick={() => onOpenArticle(BLOG_ARTICLES[0])}
-              className="editorial-link whitespace-nowrap text-[12px] font-semibold tracking-[0.14em] text-[#8C1D40] uppercase"
+              onClick={() => setShowAllArticles((v) => !v)}
+              className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[#C89D7C]/50 bg-white px-5 text-[11px] font-semibold tracking-[0.12em] text-[#450D20] uppercase transition-colors hover:border-[#450D20] hover:bg-[#450D20] hover:text-white"
             >
-              <span>Read Care Guides ({BLOG_ARTICLES.length})</span>
+              <span>
+                {showAllArticles ? 'Show Featured 3' : `Read All ${BLOG_ARTICLES.length} Guides`}
+              </span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {BLOG_ARTICLES.slice(0, 3).map((article, idx) => (
+            {(showAllArticles ? BLOG_ARTICLES : BLOG_ARTICLES.slice(0, 3)).map((article, idx) => (
               <motion.article
                 key={article.id}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.6, delay: idx * 0.08, ease: EDITORIAL_EASE }}
-                className="editorial-card-white group flex cursor-pointer flex-col"
+                viewport={{ once: true, amount: 0.16 }}
+                transition={{ duration: 0.55, delay: Math.min(idx * 0.06, 0.24), ease: EDITORIAL_EASE }}
+                className="editorial-card-white group flex cursor-pointer flex-col overflow-hidden"
                 onClick={() => onOpenArticle(article)}
               >
-                <div className="aspect-[4/3] w-full overflow-hidden border-b border-[#8C1D40]/10 bg-[#FCE4EA]/60">
+                <div className="aspect-[4/3] w-full overflow-hidden border-b border-[#C89D7C]/20 bg-[#F6E9ED]/60">
                   <img
                     src={article.image}
                     alt={article.title}
                     referrerPolicy="no-referrer"
-                    className={`h-full w-full transition-transform duration-700 group-hover:scale-[1.04] ${
+                    className={`h-full w-full transition-transform duration-700 group-hover:scale-[1.05] ${
                       article.id === 'rose-colour-guide'
-                        ? 'bg-[#FFF5F7] object-contain p-4 mix-blend-multiply'
+                        ? 'bg-[#FBF6F3] object-contain p-4 mix-blend-multiply'
                         : 'object-cover'
                     }`}
                   />
                 </div>
                 <div className="flex flex-1 flex-col p-6">
-                  <p className="text-[11px] font-semibold tracking-[0.12em] text-[#8C1D40]">
+                  <p className="text-[10.5px] font-semibold tracking-[0.14em] text-[#9E6B4F] uppercase">
                     {article.category} · {article.readTime}
                   </p>
-                  <h3 className="font-editorial mt-2 text-[22px] leading-[1.25] text-[#2D141C] transition-colors group-hover:text-[#8C1D40]">
+                  <h3 className="font-editorial mt-2 text-[22px] leading-[1.24] text-[#2A1019] transition-colors group-hover:text-[#8C1D40]">
                     {article.title}
                   </h3>
                   <p className="mt-2 text-[13.5px] leading-[1.6] text-[#6B4350]">
                     {article.excerpt}
                   </p>
-                  <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-[11.5px] font-semibold tracking-[0.12em] text-[#8C1D40] uppercase">
+                  <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-[11px] font-semibold tracking-[0.14em] text-[#6E1734] uppercase">
                     <span>Read Note</span>
                     <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
@@ -455,36 +558,129 @@ export function EditorialLowerSections({
         </div>
       </section>
 
-      {/* 13 · Guest Notes (Sample Preview) — Lush Blush Rose Band */}
-      <section className="editorial-wash-champagne border-b border-[#8C1D40]/16 py-20 sm:py-24">
+      {/* 13 · Guest Notes — Live Reviews + Write a Note */}
+      <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#8C1D40]">
-                13 · Guest Notes · Sample Preview
-              </p>
-              <h2 className="font-editorial mt-3 text-[32px] leading-[1.08] tracking-[-0.02em] text-[#2D141C] sm:text-[42px]">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#C89D7C]" />
+                <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                  13 · Guest Notes
+                </p>
+              </div>
+              <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[44px]">
                 Kind words, shared{' '}
                 <span className="italic text-[#8C1D40]">moments.</span>
               </h2>
             </div>
-            <p className="max-w-sm text-[12px] leading-relaxed text-[#6B4350]">
-              Demo preview placeholders only — verified customer reviews will replace these notes once live {activeCity.name} deliveries begin.
-            </p>
+            <button
+              type="button"
+              onClick={() => setReviewFormOpen((v) => !v)}
+              className="inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-[#C89D7C]/55 bg-white px-5 text-[11px] font-semibold tracking-[0.12em] text-[#450D20] uppercase shadow-xs transition-colors hover:border-[#450D20] hover:bg-[#450D20] hover:text-white"
+            >
+              <span>{reviewFormOpen ? 'Close Form' : 'Share a Note'}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
 
+          <AnimatePresence initial={false}>
+            {reviewFormOpen && (
+              <motion.form
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+                onSubmit={(e) => void handleReviewSubmit(e)}
+                className="mt-6 overflow-hidden rounded-3xl border border-[#C89D7C]/40 bg-white p-6 shadow-sm"
+              >
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    value={revName}
+                    onChange={(e) => setRevName(e.target.value)}
+                    placeholder="Your name *"
+                    className="h-10 rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-3.5 text-xs focus:border-[#450D20] focus:bg-white focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={revArea}
+                    onChange={(e) => setRevArea(e.target.value)}
+                    placeholder="Area / City *"
+                    className="h-10 rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-3.5 text-xs focus:border-[#450D20] focus:bg-white focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={revProduct}
+                    onChange={(e) => setRevProduct(e.target.value)}
+                    placeholder="Bouquet or gift received"
+                    className="h-10 rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] px-3.5 text-xs focus:border-[#450D20] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-medium text-[#6B4350]">Rating:</span>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRevRating(star)}
+                      aria-label={`Rate ${star} stars`}
+                      className="p-0.5"
+                    >
+                      <Star
+                        className={`h-4 w-4 ${
+                          star <= revRating ? 'fill-[#D69E2E] text-[#D69E2E]' : 'text-[#D7C8BE]'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  required
+                  value={revText}
+                  onChange={(e) => setRevText(e.target.value)}
+                  placeholder="Share how your flowers arrived..."
+                  className="mt-3 w-full rounded-xl border border-[#E2D6CE] bg-[#FBF6F3] p-3 text-xs focus:border-[#450D20] focus:bg-white focus:outline-none"
+                />
+                {revError && <p className="mt-2 text-xs font-medium text-[#8C1D40]">{revError}</p>}
+                <button
+                  type="submit"
+                  disabled={revBusy}
+                  className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-[#450D20] px-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#6E1734] disabled:opacity-60"
+                >
+                  <span>{revBusy ? 'Publishing…' : 'Publish Review'}</span>
+                </button>
+              </motion.form>
+            )}
+          </AnimatePresence>
+
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {SAMPLE_REVIEWS.map((rev) => (
+            {reviews.slice(0, 6).map((rev) => (
               <figure
                 key={rev.id}
                 className="editorial-card-white flex flex-col justify-between p-7"
               >
-                <blockquote className="font-editorial text-[20px] leading-[1.45] italic text-[#2D141C]">
-                  “{rev.text}”
-                </blockquote>
-                <figcaption className="mt-6 border-t border-[#8C1D40]/12 pt-4 text-[12px] text-[#6B4350]">
-                  <span className="font-semibold text-[#8C1D40]">{rev.name}</span> · {rev.area}
-                  <div className="mt-0.5 text-[11px] tracking-[0.04em]">{rev.date}</div>
+                <div>
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-0.5 text-[#D69E2E]" aria-label={`${rev.rating} out of 5 stars`}>
+                      {Array.from({ length: rev.rating }).map((_, i) => (
+                        <Star key={i} className="h-3.5 w-3.5 fill-current" />
+                      ))}
+                    </div>
+                    <span className="text-[10px] font-medium text-[#9E6B4F]">
+                      {rev.product}
+                    </span>
+                  </div>
+                  <blockquote className="font-editorial text-[20px] leading-[1.48] italic text-[#2A1019]">
+                    “{rev.text}”
+                  </blockquote>
+                </div>
+                <figcaption className="mt-6 border-t border-[#C89D7C]/24 pt-4 text-[12px] text-[#6B4350]">
+                  <span className="font-semibold text-[#450D20]">{rev.name}</span> · {rev.area}
+                  <div className="mt-0.5 text-[10.5px] text-[#9E6B4F]">{rev.date}</div>
                 </figcaption>
               </figure>
             ))}
@@ -492,24 +688,94 @@ export function EditorialLowerSections({
         </div>
       </section>
 
-      {/* Newsletter — Velvet Rose Accent Band */}
-      <section className="editorial-rose-accent border-b border-white/15 py-20 text-white sm:py-24">
-        <div className="mx-auto max-w-2xl px-4 text-center sm:px-8">
-          <p className="text-[11px] font-semibold tracking-[0.2em] text-[#FCE4EA]">
+      {/* 14 · Frequently Asked Questions Accordion */}
+      <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-10 px-4 sm:px-8 lg:grid-cols-12 lg:px-10">
+          <div className="lg:col-span-4">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[#C89D7C]" />
+              <p className="text-[10.5px] font-semibold tracking-[0.24em] text-[#9E6B4F] uppercase">
+                14 · Common Questions
+              </p>
+            </div>
+            <h2 className="font-editorial mt-3 text-[34px] leading-[1.06] tracking-[-0.02em] text-[#2A1019] sm:text-[44px]">
+              Before you{' '}
+              <span className="italic text-[#8C1D40]">order.</span>
+            </h2>
+            <p className="mt-4 text-[14px] leading-[1.7] text-[#6B4350]">
+              Everything about ordering, payments (UPI, Card &amp; COD), same-day Mathura slots, custom bouquets, and seasonal freshness.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenInfo('contact')}
+              className="mt-6 inline-flex h-10 items-center gap-2 rounded-full border border-[#C89D7C]/50 bg-white px-5 text-[11px] font-semibold tracking-[0.12em] text-[#450D20] uppercase transition-colors hover:border-[#450D20] hover:bg-[#450D20] hover:text-white"
+            >
+              <span>Contact Studio</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="divide-y divide-[#E9DFD7] border-y border-[#E9DFD7] lg:col-span-8">
+            {FAQS_LIST.map((faq, idx) => {
+              const isOpen = openFaqIdx === idx;
+              return (
+                <div key={faq.q}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between gap-4 py-5 text-left"
+                  >
+                    <span className="font-editorial text-[21px] leading-snug text-[#2A1019]">
+                      {faq.q}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[#9E6B4F] transition-transform duration-300 ${
+                        isOpen ? 'rotate-180 text-[#6E1734]' : ''
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.25, ease: EDITORIAL_EASE }}
+                        className="overflow-hidden"
+                      >
+                        <p className="pb-5 pr-8 text-[14.5px] leading-[1.72] text-[#6B4350]">
+                          {faq.a}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Newsletter — Velvet Wine-Noir Accent Band */}
+      <section className="editorial-rose-accent relative overflow-hidden border-b border-[#E9CEB7]/20 py-20 text-white sm:py-24">
+        <div className="pointer-events-none absolute -left-20 top-0 h-72 w-72 rounded-full bg-[#C89D7C]/14 blur-3xl" />
+        <div className="relative mx-auto max-w-2xl px-4 text-center sm:px-8">
+          <p className="text-[10.5px] font-semibold tracking-[0.26em] text-[#E9CEB7] uppercase">
             Studio Dispatches
           </p>
-          <h2 className="font-editorial mt-3 text-[34px] leading-[1.1] tracking-[-0.02em] text-white sm:text-[46px]">
+          <h2 className="font-editorial mt-3 text-[36px] leading-[1.08] tracking-[-0.02em] text-white sm:text-[48px]">
             A little beauty in your{' '}
-            <span className="italic text-[#F7C7D4]">inbox.</span>
+            <span className="italic text-[#F6D68B]">inbox.</span>
           </h2>
-          <p className="mt-4 text-[15px] leading-[1.65] text-white/88">
+          <p className="mt-4 text-[15px] leading-[1.68] text-[#FBF6F3]/85">
             Seasonal flower arrivals, festive gifting previews, and quiet care notes from our {activeCity.name} studio. No spam, ever.
           </p>
 
           {newsletterJoined ? (
-            <div className="mt-8 inline-flex items-center gap-2.5 border border-white/30 bg-white px-6 py-4 text-[14px] font-semibold text-[#8C1D40]">
-              <Check className="h-4 w-4" />
-              <span>You’re on the preview list — thank you for joining SUNFLORA.</span>
+            <div className="mt-8 inline-flex items-center gap-2.5 rounded-full border border-[#E9CEB7]/40 bg-white px-7 py-3.5 text-[13.5px] font-semibold text-[#450D20]">
+              <Check className="h-4 w-4 text-[#2E6A4E]" />
+              <span>{newsletterMsg || 'You’re subscribed to SUNFLORA Studio Dispatches.'}</span>
             </div>
           ) : (
             <form onSubmit={handleNewsletterSubmit} className="mt-8 text-left">
@@ -520,22 +786,22 @@ export function EditorialLowerSections({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Your email address"
                   aria-label="Email address for SUNFLORA newsletter"
-                  className="h-12 flex-1 border border-white/40 bg-white px-4 text-[14px] text-[#2D141C] placeholder:text-[#6B4350]/70 focus:border-white"
+                  className="h-12 flex-1 rounded-full border border-white/40 bg-white px-5 text-[14px] text-[#2A1019] placeholder:text-[#6B4350]/70 focus:border-[#F6D68B] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap bg-[#4E0F24] px-7 text-[12px] font-semibold tracking-[0.16em] text-white uppercase transition-colors hover:bg-[#3A091A]"
+                  className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#FBF6F3] px-7 text-[11.5px] font-semibold tracking-[0.14em] text-[#3A0A1A] uppercase shadow-lg transition-all hover:bg-[#F7E5B8]"
                 >
                   <span>Join the List</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <label className="mt-4 flex cursor-pointer items-start justify-center gap-2.5 text-[12px] text-[#FCE4EA]">
+              <label className="mt-4 flex cursor-pointer items-start justify-center gap-2.5 text-[12px] text-[#E9CEB7]">
                 <input
                   type="checkbox"
                   checked={consent}
                   onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 h-3.5 w-3.5 accent-white"
+                  className="mt-0.5 h-3.5 w-3.5 accent-[#F6D68B]"
                 />
                 <span>I agree to receive occasional seasonal flower notes and gifting updates from SUNFLORA.</span>
               </label>
@@ -549,65 +815,73 @@ export function EditorialLowerSections({
         </div>
       </section>
 
-      {/* Deep Velvet Wine-Rose Footer */}
-      <footer className="bg-[#4E0F24] text-white">
+      {/* Deep Velvet Wine-Noir Footer */}
+      <footer className="bg-[#23050F] text-white">
         <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-8 sm:py-20 lg:px-10">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
             {/* Brand Column */}
             <div className="lg:col-span-4">
-              <div className="inline-flex items-center bg-white px-3.5 py-2">
+              <div className="inline-flex items-center rounded-xl bg-white px-4 py-2.5 shadow-sm">
                 <img
                   src={APPROVED_LOGO_SRC}
                   alt="SUNFLORA — Flowers, Gifts & Happiness"
                   className="h-9 w-auto object-contain mix-blend-multiply"
                 />
               </div>
-              <p className="font-editorial mt-5 max-w-xs text-[22px] leading-[1.35] italic text-white">
+              <p className="font-editorial mt-5 max-w-xs text-[23px] leading-[1.35] italic text-[#F6D68B]">
                 Every Bloom Has a Story. Every Gift Has a Feeling.
               </p>
-              <p className="mt-4 max-w-sm text-[13.5px] leading-[1.65] text-[#FCE4EA]/80">
+              <p className="mt-4 max-w-sm text-[13.5px] leading-[1.68] text-[#FBF6F3]/78">
                 Hand-tied flowers, thoughtful hampers, indoor plants and bespoke bouquets launching in {activeCity.name}, {activeCity.state}, India.
               </p>
-              <div className="mt-6 flex flex-wrap items-center gap-4 text-[12px] text-[#FCE4EA]/85">
+              <div className="mt-5 flex flex-wrap items-center gap-3 text-[12px] text-[#E9CEB7]">
                 <span>{activeCity.supportEmail}</span>
-                <span>·</span>
+                <span className="opacity-45">·</span>
                 <span>{activeCity.supportHours}</span>
               </div>
+              <p className="mt-2 text-[11.5px] text-[#FBF6F3]/55">
+                Launch Hub: Krishna Nagar, {activeCity.name} · {activeCity.defaultPincode}
+              </p>
             </div>
 
             {/* Shop Column */}
             <div className="lg:col-span-2">
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#F7C7D4] uppercase">
+              <p className="text-[10.5px] font-semibold tracking-[0.22em] text-[#E9CEB7] uppercase">
                 Shop
               </p>
-              <ul className="mt-5 space-y-3 text-[13.5px] text-white/85">
+              <ul className="mt-5 space-y-3 text-[13.5px] text-white/82">
                 <li>
-                  <button type="button" onClick={() => onOpenMenu({ section: 'all' })} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenMenu({ section: 'all' })} className="hover:text-[#F6D68B]">
                     All Flowers
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenMenu({ section: 'roses-romance' })} className="hover:text-[#FCE4EA]">
-                    Roses &amp; Tulips
+                  <button type="button" onClick={() => onOpenMenu({ section: 'single-stems' })} className="hover:text-[#F6D68B]">
+                    Single Stems
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenMenu({ section: 'sunflowers-brights' })} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenMenu({ section: 'roses-romance' })} className="hover:text-[#F6D68B]">
+                    Roses &amp; Peonies
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => onOpenMenu({ section: 'sunflowers-brights' })} className="hover:text-[#F6D68B]">
                     Sunflowers
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenMenu({ section: 'gifts-hampers' })} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenMenu({ section: 'gifts-hampers' })} className="hover:text-[#F6D68B]">
                     Gift Hampers
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenMenu({ section: 'combos' })} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenMenu({ section: 'combos' })} className="hover:text-[#F6D68B]">
                     Flower + Gift Combos
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenMenu({ section: 'lilies-orchids' })} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenMenu({ section: 'plants-vases' })} className="hover:text-[#F6D68B]">
                     Plants &amp; Vases
                   </button>
                 </li>
@@ -616,32 +890,32 @@ export function EditorialLowerSections({
 
             {/* Explore Column */}
             <div className="lg:col-span-3">
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#F7C7D4] uppercase">
+              <p className="text-[10.5px] font-semibold tracking-[0.22em] text-[#E9CEB7] uppercase">
                 Explore
               </p>
-              <ul className="mt-5 space-y-3 text-[13.5px] text-white/85">
+              <ul className="mt-5 space-y-3 text-[13.5px] text-white/82">
                 <li>
-                  <button type="button" onClick={onOpenBuilder} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={onOpenBuilder} className="hover:text-[#F6D68B]">
                     Make Your Own Bunch
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={onOpenGiftFinder} className="hover:text-[#FCE4EA]">
-                    Gift Finder
+                  <button type="button" onClick={onOpenGiftFinder} className="hover:text-[#F6D68B]">
+                    Gift Finder Studio
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={onOpenShowcase} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={onOpenShowcase} className="hover:text-[#F6D68B]">
                     6-Bloom Animation ↑
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenInfo('about')} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenInfo('about')} className="hover:text-[#F6D68B]">
                     Our Story &amp; Studio
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenArticle(BLOG_ARTICLES[0])} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenArticle(BLOG_ARTICLES[0])} className="hover:text-[#F6D68B]">
                     Flower Care Journal
                   </button>
                 </li>
@@ -650,34 +924,34 @@ export function EditorialLowerSections({
 
             {/* Help Column */}
             <div className="lg:col-span-3">
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#F7C7D4] uppercase">
+              <p className="text-[10.5px] font-semibold tracking-[0.22em] text-[#E9CEB7] uppercase">
                 Help &amp; Studio
               </p>
-              <ul className="mt-5 space-y-3 text-[13.5px] text-white/85">
+              <ul className="mt-5 space-y-3 text-[13.5px] text-white/82">
                 <li>
-                  <button type="button" onClick={onOpenTracker} className="hover:text-[#FCE4EA]">
-                    Track Demo Order
+                  <button type="button" onClick={onOpenTracker} className="hover:text-[#F6D68B]">
+                    Track Order
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={onOpenBag} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={onOpenBag} className="hover:text-[#F6D68B]">
                     Shopping Bag
                   </button>
                 </li>
                 {onOpenAuth && (
                   <li>
-                    <button type="button" onClick={onOpenAuth} className="hover:text-[#FCE4EA]">
+                    <button type="button" onClick={onOpenAuth} className="hover:text-[#F6D68B]">
                       Sign In / My Account
                     </button>
                   </li>
                 )}
                 <li>
-                  <button type="button" onClick={() => onOpenInfo('contact')} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenInfo('contact')} className="hover:text-[#F6D68B]">
                     Contact &amp; Support
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onOpenInfo('policies')} className="hover:text-[#FCE4EA]">
+                  <button type="button" onClick={() => onOpenInfo('policies')} className="hover:text-[#F6D68B]">
                     Delivery, Cancellation &amp; Policies
                   </button>
                 </li>
@@ -685,20 +959,31 @@ export function EditorialLowerSections({
                   <button
                     type="button"
                     onClick={onOpenAdmin}
-                    className="text-[#FCE4EA] underline underline-offset-4 hover:text-white"
+                    className="text-[#E9CEB7] underline underline-offset-4 hover:text-white"
                   >
-                    Admin Preview
+                    Studio Console
                   </button>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/15 pt-8 text-[12px] text-[#FCE4EA]/75 sm:flex-row sm:items-center">
-            <p>© 2026 SUNFLORA · {activeCity.name}, {activeCity.state}, India</p>
-            <p>
-              Demo Payment Mode — preview orders are stored locally; no real charges occur.
-            </p>
+          <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-white/14 pt-8 text-[12px] text-[#E9CEB7]/75 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-3">
+              <p>© 2026 SUNFLORA · {activeCity.name}, {activeCity.state}, India</p>
+              <span className="hidden opacity-35 sm:inline">·</span>
+              <span className="rounded-full border border-white/18 px-2.5 py-0.5 text-[10.5px]">
+                UPI · Card · Netbanking · Cash on Delivery
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenShowcase}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E9CEB7]/30 px-4 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-[#E9CEB7] uppercase transition-colors hover:border-[#F6D68B] hover:bg-white/10 hover:text-white"
+            >
+              <span>Back to Top</span>
+              <ArrowUp className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       </footer>

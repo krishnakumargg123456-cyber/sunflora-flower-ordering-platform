@@ -1,36 +1,40 @@
 @import "tailwindcss";
 
 :root {
-  /* Luxury Rose & White Brand Palette */
-  --sunflora-rose: #8c1d40;
-  --sunflora-rose-mid: #b42e57;
-  --sunflora-rose-deep: #4e0f24;
-  --sunflora-rose-soft: #f7d1dc;
-  --sunflora-blush: #fce4ea;
-  --sunflora-blush-light: #fff5f7;
-  --sunflora-petal: #fef0f4;
-  --sunflora-rosegold: #e6b8a2;
+  /* Unified Luxury Velvet Wine, Champagne Gold & Silk Porcelain Palette */
+  --sunflora-rose: #6e1734;
+  --sunflora-rose-mid: #8c1d40;
+  --sunflora-rose-deep: #2a0612;
+  --sunflora-wine: #450d20;
+  --sunflora-champagne-gold: #c89d7c;
+  --sunflora-champagne-light: #e9ceb7;
+  --sunflora-gold-glow: #f6d68b;
+  --sunflora-rose-soft: #f2dfe5;
+  --sunflora-blush: #f6e9ed;
+  --sunflora-blush-light: #fbf6f3;
+  --sunflora-petal: #f8eff2;
+  --sunflora-rosegold: #d8b294;
   --sunflora-white: #ffffff;
-  --sunflora-charcoal: #2d141c;
+  --sunflora-charcoal: #2a1019;
   --sunflora-muted: #6b4350;
-  --sunflora-border: rgba(140, 29, 64, 0.14);
+  --sunflora-border: rgba(200, 157, 124, 0.34);
 
   /* Legacy CSS variable aliases kept for seamless continuity */
-  --sunflora-forest: #8c1d40;
-  --sunflora-deep: #4e0f24;
-  --sunflora-ivory: #fff5f7;
-  --sunflora-sand: #fce4ea;
-  --sunflora-champagne: #f7d1dc;
-  --sunflora-gold: #b42e57;
-  --sunflora-yellow: #b42e57;
+  --sunflora-forest: #6e1734;
+  --sunflora-deep: #3a091a;
+  --sunflora-ivory: #fbf6f3;
+  --sunflora-sand: #f6e9ed;
+  --sunflora-champagne: #e9ceb7;
+  --sunflora-gold: #c89d7c;
+  --sunflora-yellow: #c89d7c;
 
   /* WebGL2 6-bloom hero variables */
   --bg-page: #fdf0f4;
   --ink-light: #ffffff;
-  --ink-dark: #4e0f24;
+  --ink-dark: #450d20;
   --accent-italic: #8c1d40;
   --u: 1px;
-  --ink-current: #4e0f24;
+  --ink-current: #450d20;
 }
 
 @layer base {
@@ -61,7 +65,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid var(--sunflora-rose);
+    outline: 2px solid var(--sunflora-rose-mid);
     outline-offset: 2px;
   }
 }
@@ -78,24 +82,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Lush rose-and-white silk canvas backing the drifting rose petals */
+/* Silk porcelain canvas backing the drifting botanical petals */
 .editorial-stage-bg {
   background: linear-gradient(
     180deg,
     #fdf0f4 0%,
-    #fff7f9 18%,
-    #fce6ec 50%,
-    #fff5f7 82%,
-    #fbe1e8 100%
+    #fbf6f3 14%,
+    #f6e9ed 48%,
+    #fbf6f3 78%,
+    #f4e5ea 100%
   );
 }
 
-/* Rich alternating Rose & White surfaces with delicate transparency for floating petals */
+/* Alternating Silk Porcelain & Soft Blush Atelier Surfaces */
 .editorial-wash-ivory {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(255, 245, 247, 0.82) 100%
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(251, 246, 243, 0.90) 100%
   );
 }
 
@@ -104,32 +108,94 @@
 .editorial-wash-lavender {
   background: linear-gradient(
     180deg,
-    rgba(252, 228, 234, 0.78) 0%,
-    rgba(247, 209, 220, 0.62) 100%
+    rgba(247, 234, 238, 0.88) 0%,
+    rgba(243, 224, 230, 0.72) 100%
   );
 }
 
 .editorial-rose-surface {
-  background: linear-gradient(135deg, #64122d 0%, #4e0f24 55%, #3a091a 100%);
+  background: linear-gradient(135deg, #20040d 0%, #450d20 52%, #651530 100%);
 }
 
 .editorial-rose-accent {
-  background: linear-gradient(135deg, #9d244b 0%, #8c1d40 60%, #711533 100%);
+  background: linear-gradient(135deg, #2e0614 0%, #581129 52%, #7d1b3b 100%);
 }
 
+/* Refined Double-Framed Atelier Card */
 .editorial-card-white {
-  background-color: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(140, 29, 64, 0.14);
-  box-shadow: 0 18px 38px -26px rgba(140, 29, 64, 0.24);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  background: linear-gradient(180deg, #ffffff 0%, #fbf7f4 100%);
+  border: 1px solid rgba(200, 157, 124, 0.34);
+  border-radius: 1.25rem;
+  box-shadow: 0 22px 46px -30px rgba(42, 16, 25, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .editorial-card-white:hover {
-  border-color: rgba(140, 29, 64, 0.38);
-  box-shadow: 0 24px 48px -24px rgba(140, 29, 64, 0.34);
-  transform: translateY(-3px);
+  border-color: rgba(180, 125, 92, 0.68);
+  box-shadow: 0 32px 62px -28px rgba(58, 10, 26, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  transform: translateY(-4px);
+}
+
+/* Atelier Arch Double-Border Photo Frame */
+.atelier-arch-frame {
+  border-radius: 999px 999px 18px 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5eae4 100%);
+  box-shadow: 0 30px 60px -28px rgba(42, 16, 25, 0.44);
+  border: 1px solid rgba(200, 157, 124, 0.48);
+}
+
+/* Subtle horizontal marquee ticker */
+@keyframes sunflora-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-sunflora-marquee {
+  display: flex;
+  width: max-content;
+  animation: sunflora-marquee 34s linear infinite;
+}
+
+.animate-sunflora-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Champagne shimmer underline */
+.champagne-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(200, 157, 124, 0.72) 50%,
+    transparent 100%
+  );
+}
+
+/* Editorial scrollbar polish inside shop/modals */
+.atelier-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.atelier-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.atelier-scroll::-webkit-scrollbar-thumb {
+  background: rgba(158, 107, 79, 0.35);
+  border-radius: 999px;
+}
+
+.atelier-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(110, 23, 52, 0.55);
 }
 
 /* Editorial underline link animation */
@@ -293,5 +359,8 @@
   .nav-arrow-btn svg,
   .cta-link-btn svg {
     transition: none;
+  }
+  .animate-sunflora-marquee {
+    animation: none;
   }
 }

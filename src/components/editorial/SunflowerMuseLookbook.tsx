@@ -372,7 +372,7 @@ export function SunflowerMuseLookbook({
                     <div className="relative aspect-[3/3.45] overflow-hidden rounded-t-[999px] rounded-b-lg bg-[#2D141C]">
                       <img
                         src={frame.src}
-                        alt={frame.title}
+                        alt=""
                         loading="lazy"
                         style={{
                           filter:
