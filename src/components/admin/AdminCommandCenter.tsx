@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { APPROVED_LOGO_SRC, ORDER_STAGES, type CityConfig, type OrderRecord } from '../../data/storeData';
+import { FloatingPetalsBackground } from '../editorial/FloatingPetalsBackground';
 import { sunfloraApi, type CouponRecord, type InventoryItemRecord, type PaymentRecord, type StorageStatusInfo } from '../../lib/api';
 import {
   adminApi,
@@ -120,7 +121,7 @@ export function AdminCommandCenter({
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useState(7);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerState>(null);
@@ -250,13 +251,26 @@ export function AdminCommandCenter({
                     title={collapsed ? item.label : undefined}
                     className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[12.5px] transition-colors ${
                       active
-                        ? 'bg-[#243B73] font-medium text-white shadow-xs'
+                        ? 'font-semibold text-white'
                         : 'text-white/65 hover:bg-white/6 hover:text-white'
                     }`}
                   >
-                    {active && <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#628DEB]" />}
-                    <Icon className="h-4 w-4 shrink-0" strokeWidth={active ? 2.1 : 1.7} />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
+                    {active && (
+                      <motion.span
+                        layoutId="admin-sidebar-active-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#243B73] to-[#2E4B8E] shadow-[0_6px_18px_-8px_rgba(98,141,235,0.65)] ring-1 ring-[#628DEB]/35"
+                      />
+                    )}
+                    {active && (
+                      <motion.span
+                        layoutId="admin-sidebar-active-bar"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#F2A34A]"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-4 w-4 shrink-0" strokeWidth={active ? 2.2 : 1.7} />
+                    {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
                   </button>
                 );
               })}
@@ -265,8 +279,24 @@ export function AdminCommandCenter({
         ))}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        <button type="button" onClick={onClose} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-2 text-[12px] font-medium text-white/85 hover:bg-white/10">
+      <div className="space-y-2.5 border-t border-white/10 p-3">
+        {!collapsed && (
+          <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 p-2.5">
+            <img
+              src="/src/assets/images/sunflora_florist_arranging_1798115306155.jpg"
+              alt=""
+              className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-white/20"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold text-white">{activeCity.name} Atelier</p>
+              <p className="flex items-center gap-1 text-[9.5px] text-[#8EC9B0]">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#5C9D83]" />
+                Store Live · {activeCity.defaultPincode}
+              </p>
+            </div>
+          </div>
+        )}
+        <button type="button" onClick={onClose} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-2 text-[12px] font-medium text-white/85 transition-colors hover:bg-white/12">
           <ArrowLeft className="h-3.5 w-3.5" />
           {!collapsed && <span>Back to Website</span>}
         </button>
@@ -301,9 +331,12 @@ export function AdminCommandCenter({
       </AnimatePresence>
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Delicate Floating Flower Petals drifting gently behind crisp dashboard cards */}
+        <FloatingPetalsBackground mode="modal" intensity={0.28} className="opacity-45" />
+
         {/* Top Navigation Bar */}
-        <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E9EAE7] bg-white px-4 sm:px-6">
+        <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E9EAE7] bg-white/90 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <button type="button" onClick={() => setMobileMenu(true)} className="rounded-lg p-2 text-[#192238] hover:bg-[#F5F5F0] lg:hidden">
               <Menu className="h-5 w-5" />
@@ -427,7 +460,7 @@ export function AdminCommandCenter({
         </header>
 
         {/* Scrollable Workspace */}
-        <main className="atelier-scroll flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="atelier-scroll relative z-10 flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="mx-auto max-w-[1320px]">
             <AnimatePresence mode="wait">
               <motion.div

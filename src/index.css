@@ -360,7 +360,47 @@
   .cta-link-btn svg {
     transition: none;
   }
-  .animate-sunflora-marquee {
+  .animate-sunflora-marquee,
+  .admin-shimmer::after {
     animation: none;
   }
+}
+
+/* Clean autofill override so Chrome/Firefox yellow tint never clashes on Admin inputs */
+.admin-input:-webkit-autofill,
+.admin-input:-webkit-autofill:hover,
+.admin-input:-webkit-autofill:focus,
+.admin-input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #192238 !important;
+  caret-color: #192238 !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.admin-input:autofill {
+  box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #192238 !important;
+  background-color: #ffffff !important;
+  color: #192238 !important;
+  filter: none !important;
+}
+
+/* Subtle luxury shimmer sweep for primary Admin CTAs */
+.admin-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.admin-shimmer:hover::after {
+  transform: translateX(130%) skewX(-18deg);
 }

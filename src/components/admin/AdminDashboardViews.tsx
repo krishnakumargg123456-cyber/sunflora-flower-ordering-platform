@@ -25,8 +25,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -45,7 +43,7 @@ import {
 } from '../../lib/adminApi';
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
-const PALETTE = ['#243B73', '#8274D8', '#628DEB', '#5C9D83', '#F2A34A'];
+const PAYMENT_COLORS = ['#5C9D83', '#F2A34A', '#8274D8'];
 
 export function fmtINR(n: number) {
   return `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -141,17 +139,23 @@ export function OverviewView({
         : 0;
 
   const sparkBase = data.revenueSeries.length > 0 ? data.revenueSeries : [{ label: '1', revenue: 0, orders: 0 }];
+  const paymentSlices = data.paymentSplit.map((p, idx) => ({
+    ...p,
+    color: PAYMENT_COLORS[idx % PAYMENT_COLORS.length],
+  }));
+  const nonEmptySlices = paymentSlices.filter((x) => x.count > 0);
   const kpiCards = [
     {
       label: 'Total Revenue',
       value: kpis.totalRevenue,
       prefix: '₹',
       suffix: '',
-      delta: '+18.4%',
-      sub: `Today ${fmtINR(kpis.todayRevenue)}`,
+      delta: kpis.todayRevenue > 0 ? `Today ${fmtINR(kpis.todayRevenue)}` : 'Live',
+      sub: `Monthly ${fmtINR(kpis.monthlyRevenue)}`,
       icon: IndianRupee,
       color: '#628DEB',
       bg: '#EEF3FE',
+      gradId: 'sfSparkBlue',
       seriesKey: 'revenue' as const,
     },
     {
@@ -164,6 +168,7 @@ export function OverviewView({
       icon: ShoppingBag,
       color: '#8274D8',
       bg: '#F2F0FC',
+      gradId: 'sfSparkPurple',
       seriesKey: 'orders' as const,
     },
     {
@@ -176,6 +181,7 @@ export function OverviewView({
       icon: Users,
       color: '#F2A34A',
       bg: '#FEF5E9',
+      gradId: 'sfSparkAmber',
       seriesKey: 'orders' as const,
     },
     {
@@ -184,81 +190,105 @@ export function OverviewView({
       prefix: '',
       suffix: '%',
       delta: kpis.lowStockProducts > 0 ? `${kpis.lowStockProducts} low stock` : 'Healthy',
-      sub: `Monthly ${fmtINR(kpis.monthlyRevenue)}`,
+      sub: `${kpis.cancelledOrders} cancelled`,
       icon: Percent,
       color: '#5C9D83',
       bg: '#EDF6F2',
+      gradId: 'sfSparkGreen',
       seriesKey: 'revenue' as const,
     },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Welcome Row */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-[#192238] sm:text-[30px]">
-            {getGreeting()}
-          </h1>
-          <p className="mt-1 text-[13.5px] text-[#858B98]">
-            Here&apos;s what&apos;s happening with your store today.
-          </p>
-        </div>
+      {/* Luxury Botanical Hero Greeting Banner */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: EASE }}
+        className="relative overflow-hidden rounded-3xl border border-[#243B73]/18 bg-[#11182E] px-6 py-6 text-white shadow-[0_22px_50px_-26px_rgba(17,24,46,0.58)] sm:px-8 sm:py-7"
+      >
+        <img
+          src="/src/assets/images/sunflora_editorial_hero_1798115308305.jpg"
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-26"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C1327]/96 via-[#142040]/88 to-[#243B73]/62" />
+        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#F2A34A]/22 blur-3xl" />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center rounded-xl border border-[#E9EAE7] bg-white p-1">
-            {([
-              [7, 'Weekly'],
-              [30, 'Monthly'],
-              [90, 'Yearly'],
-            ] as const).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => onChangeDays(val)}
-                className={`rounded-lg px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
-                  days === val
-                    ? 'bg-[#243B73] text-white'
-                    : 'text-[#858B98] hover:text-[#192238]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/16 bg-white/10 px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-[#F6D68B] uppercase backdrop-blur-xs">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#5C9D83]" />
+              <span>SUNFLORA Control Center · Mathura</span>
+            </div>
+            <h1 className="font-editorial mt-2.5 text-[30px] font-normal leading-tight text-white sm:text-[36px]">
+              {getGreeting()}
+            </h1>
+            <p className="mt-1 text-[13px] text-white/75">
+              Here&apos;s what&apos;s blooming across your store today — live orders, revenue &amp; freshness.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onAddProduct}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#243B73] px-4 text-[12px] font-medium text-white shadow-xs transition-colors hover:bg-[#1b2e5a]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Product</span>
-          </button>
-        </div>
-      </div>
 
-      {/* 4 Signature KPI Cards with Mini Sparklines */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center rounded-xl border border-white/15 bg-white/10 p-1 backdrop-blur-xs">
+              {([
+                [7, 'Weekly'],
+                [30, 'Monthly'],
+                [90, 'Yearly'],
+              ] as const).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => onChangeDays(val)}
+                  className={`rounded-lg px-3.5 py-1.5 text-[11.5px] font-medium transition-all ${
+                    days === val
+                      ? 'bg-white text-[#11182E] shadow-xs'
+                      : 'text-white/75 hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onAddProduct}
+              className="admin-shimmer inline-flex h-9.5 items-center gap-1.5 rounded-xl bg-[#F2A34A] px-4.5 text-[12px] font-semibold text-[#11182E] shadow-md transition-transform hover:-translate-y-0.5 hover:bg-[#f7b160]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.2} />
+              <span>Add Product</span>
+            </button>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* 4 Signature KPI Cards with Accent Hairlines & Mini Sparklines */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiCards.map((card, i) => {
           const Icon = card.icon;
           return (
             <motion.div
               key={card.label}
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: i * 0.04, ease: EASE }}
-              whileHover={{ y: -2 }}
-              className="rounded-2xl border border-[#E9EAE7] bg-white p-5 shadow-[0_6px_20px_-14px_rgba(25,34,56,0.18)]"
+              transition={{ duration: 0.34, delay: i * 0.05, ease: EASE }}
+              whileHover={{ y: -3 }}
+              className="group relative overflow-hidden rounded-2xl border border-[#E9EAE7] bg-white p-5 shadow-[0_8px_24px_-16px_rgba(25,34,56,0.22)] transition-shadow hover:shadow-[0_18px_36px_-18px_rgba(25,34,56,0.28)]"
             >
+              <span
+                className="absolute inset-x-0 top-0 h-[3px] opacity-85 transition-opacity group-hover:opacity-100"
+                style={{ backgroundColor: card.color }}
+              />
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-[12px] font-medium text-[#858B98]">{card.label}</p>
-                  <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#192238]">
+                  <p className="mt-2 text-[30px] font-bold leading-none tracking-[-0.02em] text-[#192238]">
                     <CountUpValue value={card.value} prefix={card.prefix} suffix={card.suffix} />
                   </p>
                 </div>
                 <span
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110"
                   style={{ backgroundColor: card.bg, color: card.color }}
                 >
                   <Icon className="h-4.5 w-4.5" strokeWidth={2} />
@@ -268,25 +298,32 @@ export function OverviewView({
               <div className="mt-4 flex items-end justify-between gap-2">
                 <div>
                   <span
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold"
                     style={{ backgroundColor: card.bg, color: card.color }}
                   >
                     <TrendingUp className="h-2.5 w-2.5" />
                     {card.delta}
                   </span>
-                  <p className="mt-1 text-[11px] text-[#858B98]">{card.sub}</p>
+                  <p className="mt-1.5 text-[11px] text-[#858B98]">{card.sub}</p>
                 </div>
-                <div className="h-10 w-24 shrink-0">
+                <div className="h-11 w-24 shrink-0">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={sparkBase}>
-                      <Line
+                    <AreaChart data={sparkBase}>
+                      <defs>
+                        <linearGradient id={card.gradId} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={card.color} stopOpacity={0.32} />
+                          <stop offset="95%" stopColor={card.color} stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <Area
                         type="monotone"
                         dataKey={card.seriesKey}
                         stroke={card.color}
                         strokeWidth={2}
+                        fill={`url(#${card.gradId})`}
                         dot={false}
                       />
-                    </LineChart>
+                    </AreaChart>
                   </ResponsiveContainer>
                 </div>
               </div>
@@ -340,17 +377,18 @@ export function OverviewView({
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={data.paymentSplit.filter((x) => x.count > 0).length ? data.paymentSplit.filter((x) => x.count > 0) : [{ name: 'No Data', count: 1 }]}
+                  data={nonEmptySlices.length ? nonEmptySlices : [{ name: 'No Data', count: 1, color: '#E9EAE7' }]}
                   dataKey="count"
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  innerRadius={52}
-                  outerRadius={76}
+                  innerRadius={54}
+                  outerRadius={78}
                   paddingAngle={4}
+                  cornerRadius={6}
                 >
-                  {data.paymentSplit.map((entry, idx) => (
-                    <Cell key={entry.name} fill={[PALETTE[3], PALETTE[4], PALETTE[1]][idx % 3]} />
+                  {(nonEmptySlices.length ? nonEmptySlices : [{ name: 'No Data', count: 1, color: '#E9EAE7' }]).map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} stroke="none" />
                   ))}
                 </Pie>
                 <Tooltip contentStyle={{ borderRadius: 12, borderColor: '#E9EAE7', fontSize: 12 }} />
@@ -358,10 +396,10 @@ export function OverviewView({
             </ResponsiveContainer>
           </div>
           <div className="mt-1 space-y-2 text-[12px]">
-            {data.paymentSplit.map((p, idx) => (
+            {paymentSlices.map((p) => (
               <div key={p.name} className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-[#192238]">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: [PALETTE[3], PALETTE[4], PALETTE[1]][idx % 3] }} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
                   {p.name}
                 </span>
                 <span className="font-semibold tabular-nums text-[#192238]">{p.count} orders</span>
