@@ -61,7 +61,9 @@ export function createGlTextureFromSource(
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (/^https?:\/\//.test(src)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.decoding = 'async';
     img.onload = async () => {
       try {
@@ -88,7 +90,7 @@ function cutOutBouquetCanvas(
   img: HTMLImageElement,
   slide: SlideConfig
 ): { canvas: HTMLCanvasElement; width: number; height: number } {
-  const targetMaxH = 1600;
+  const targetMaxH = 1100;
   const scale = Math.min(1, targetMaxH / img.naturalHeight);
   const w = Math.max(1, Math.round(img.naturalWidth * scale));
   const h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -285,9 +287,9 @@ function cutOutBouquetCanvas(
   }
   ctx.putImageData(imageData, 0, 0);
 
-  // Reframe into crisp HD 4:5 (1400 x 1750) using both X and Y bounds so wide arching petals never clip
-  const outW = 1400;
-  const outH = 1750;
+  // Reframe into crisp HD 4:5 (960 x 1200) using both X and Y bounds — cuts GPU RAM by ~53%
+  const outW = 960;
+  const outH = 1200;
   const out = document.createElement('canvas');
   out.width = outW;
   out.height = outH;
@@ -338,7 +340,7 @@ export async function loadBouquetTextures(
 export function createBigRosePetalsTexture(
   gl: WebGL2RenderingContext
 ): UploadedTexture {
-  const size = 2048;
+  const size = 1024;
   const cell = size / 2;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -447,8 +449,8 @@ export function createSmallPetalsTexture(
 ): UploadedTexture {
   const cols = 4;
   const rows = 3;
-  const cw = 512;
-  const ch = 512;
+  const cw = 256;
+  const ch = 256;
   const canvas = document.createElement('canvas');
   canvas.width = cols * cw;
   canvas.height = rows * ch;
@@ -483,7 +485,7 @@ export function createSmallPetalsTexture(
 
     ctx.save();
     ctx.translate(ox + cw / 2, oy + ch / 2);
-    ctx.scale(2, 2);
+    ctx.scale(1, 1);
     ctx.rotate((idx % 2 === 0 ? -1 : 1) * 0.14);
 
     ctx.beginPath();
@@ -556,7 +558,7 @@ export function createSmallPetalsTexture(
  * 1024x1024 HD seamless raw-silk woven ribbon texture with organic slubs & sheen.
  */
 export function createRibbonTexture(gl: WebGL2RenderingContext): UploadedTexture {
-  const size = 1024;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -593,21 +595,21 @@ export function createGiantWordTexture(
   colorHex: string,
   alpha: number
 ): UploadedTexture {
-  const w = 2400;
-  const h = 760;
+  const w = 1600;
+  const h = 500;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
   ctx.clearRect(0, 0, w, h);
-  ctx.font = 'italic 300 510px "Newsreader", Georgia, serif';
+  ctx.font = 'italic 300 340px "Newsreader", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   const metrics = ctx.measureText(word);
   if (metrics.width > w * 0.9) {
-    const adjusted = Math.floor(510 * ((w * 0.9) / metrics.width));
+    const adjusted = Math.floor(340 * ((w * 0.9) / metrics.width));
     ctx.font = `italic 300 ${adjusted}px "Newsreader", Georgia, serif`;
   }
 

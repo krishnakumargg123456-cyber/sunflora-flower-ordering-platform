@@ -618,6 +618,8 @@ export class SunfloraWebGLEngine {
       gl = canvas.getContext('webgl2', {
         alpha: false,
         antialias: false,
+        depth: false,
+        stencil: false,
         powerPreference: 'default',
         premultipliedAlpha: true,
         failIfMajorPerformanceCaveat: false,
@@ -836,7 +838,7 @@ export class SunfloraWebGLEngine {
       : Math.min(cw / 1440, ch / 900);
     document.documentElement.style.setProperty('--u', `${this.u}px`);
 
-    this.dpr = Math.min(2.5, window.devicePixelRatio || 1) * this.quality;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1) * this.quality;
     const pw = Math.max(1, Math.round(cw * this.dpr));
     const ph = Math.max(1, Math.round(ch * this.dpr));
     if (this.canvas.width !== pw || this.canvas.height !== ph) {

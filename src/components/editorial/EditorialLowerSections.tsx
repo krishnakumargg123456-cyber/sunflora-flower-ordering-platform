@@ -1018,6 +1018,10 @@ export function EditorialLowerSections({
             <div className="flex flex-wrap items-center gap-3">
               <p>© 2026 SUNFLORA · {activeCity.name}, {activeCity.state}, India</p>
               <span className="hidden opacity-35 sm:inline">·</span>
+              <p className="font-medium text-[#F6D68B]">
+                Created by Krishna Kumar
+              </p>
+              <span className="hidden opacity-35 sm:inline">·</span>
               <span className="rounded-full border border-white/18 px-2.5 py-0.5 text-[10.5px]">
                 UPI · Card · Netbanking · Cash on Delivery
               </span>
