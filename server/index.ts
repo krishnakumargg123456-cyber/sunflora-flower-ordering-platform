@@ -270,6 +270,7 @@ interface RawBodyRequest extends Request {
 }
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.API_PORT || process.env.PORT || 5000);
 
 function getRazorpayKeys() {
