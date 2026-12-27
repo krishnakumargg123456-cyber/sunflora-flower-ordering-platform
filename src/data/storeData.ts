@@ -239,6 +239,14 @@ export const FLOWER_MENU_SECTIONS: FlowerMenuSection[] = [
   },
 ];
 
+export interface StoreProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  mrp?: number | null;
+  stock?: number;
+}
+
 export interface StoreProduct {
   id: string;
   name: string;
@@ -258,6 +266,8 @@ export interface StoreProduct {
   rating: number;
   reviewCount: number;
   image: string;
+  galleryImages?: string[];
+  variants?: StoreProductVariant[];
   imageAlt: string;
   deliveryText: string;
   description: string;
@@ -2206,7 +2216,7 @@ export const SAMPLE_REVIEWS = [
     area: 'Krishna Nagar, Mathura',
     product: 'Sunshine Sunflower Bouquet',
     rating: 5,
-    date: 'Sample review · Dec 2026',
+    date: 'Mathura · Dec 2026',
     text: 'The sunflowers looked freshly picked and the linen wrapping felt far nicer than regular plastic bouquets.',
   },
   {
@@ -2215,7 +2225,7 @@ export const SAMPLE_REVIEWS = [
     area: 'Civil Lines, Mathura',
     product: 'Rose & Chocolate Combo',
     rating: 5,
-    date: 'Sample review · Dec 2026',
+    date: 'Mathura · Dec 2026',
     text: 'Simple ordering flow and the handwritten note card made my anniversary surprise feel genuinely personal.',
   },
   {
@@ -2224,7 +2234,7 @@ export const SAMPLE_REVIEWS = [
     area: 'Dampier Nagar, Mathura',
     product: 'Pink Rose Arrangement',
     rating: 5,
-    date: 'Sample review · Nov 2026',
+    date: 'Mathura · Nov 2026',
     text: 'Delivered neatly on time. Every rose stayed crisp and fragrant for almost a full week on my desk.',
   },
 ];
@@ -2477,4 +2487,6 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
   note?: string;
+  variantId?: string;
+  variantLabel?: string;
 }

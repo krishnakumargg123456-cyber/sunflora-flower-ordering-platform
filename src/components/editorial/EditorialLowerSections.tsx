@@ -61,6 +61,7 @@ interface EditorialLowerSectionsProps {
   onOpenBag: () => void;
   onOpenAuth?: () => void;
   onOpenCustomEvent?: () => void;
+  sectionsConfig?: Array<{ key: string; visible: boolean }>;
 }
 
 export function EditorialLowerSections({
@@ -81,7 +82,13 @@ export function EditorialLowerSections({
   onOpenBag,
   onOpenAuth,
   onOpenCustomEvent,
+  sectionsConfig,
 }: EditorialLowerSectionsProps) {
+  const isSectionVisible = (key: string): boolean => {
+    if (!sectionsConfig || sectionsConfig.length === 0) return true;
+    const found = sectionsConfig.find((s) => s.key === key);
+    return found ? found.visible : true;
+  };
   const deliveryRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: deliveryRef,
@@ -264,6 +271,7 @@ export function EditorialLowerSections({
   return (
     <>
       {/* 09 · Local Delivery — Silk Blush Band */}
+      {isSectionVisible('delivery') && (
       <section
         ref={deliveryRef}
         id="delivery-mathura"
@@ -395,6 +403,7 @@ export function EditorialLowerSections({
           </motion.div>
         </div>
       </section>
+      )}
 
       {/* 10 · How It Works — Elevated Editorial Steps */}
       <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
@@ -506,6 +515,7 @@ export function EditorialLowerSections({
       </section>
 
       {/* 12 · The Journal — All 6 Guides Toggle */}
+      {isSectionVisible('journal') && (
       <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/26 pb-7 sm:flex-row sm:items-end">
@@ -576,8 +586,10 @@ export function EditorialLowerSections({
           </div>
         </div>
       </section>
+      )}
 
       {/* 13 · Guest Notes — Live Reviews + Write a Note */}
+      {isSectionVisible('reviews') && (
       <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
@@ -720,8 +732,10 @@ export function EditorialLowerSections({
           </div>
         </div>
       </section>
+      )}
 
       {/* 14 · Frequently Asked Questions Accordion */}
+      {isSectionVisible('faqs') && (
       <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-10 px-4 sm:px-8 lg:grid-cols-12 lg:px-10">
           <div className="lg:col-span-4">
@@ -789,6 +803,7 @@ export function EditorialLowerSections({
           </div>
         </div>
       </section>
+      )}
 
       {/* Newsletter — Velvet Wine-Noir Accent Band */}
       <section className="editorial-rose-accent relative overflow-hidden border-b border-[#E9CEB7]/20 py-20 text-white sm:py-24">

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "server": "tsx server/index.ts",
+    "start": "tsx server/index.ts",
     "dev:all": "node scripts/dev-all.mjs",
     "db:migrate": "tsx scripts/migrate-json-to-mongo.ts",
     "build": "vite build",

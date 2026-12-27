@@ -253,6 +253,8 @@ export function ProductDetailModal({
   const [note, setNote] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [wrapId, setWrapId] = useState<string>(WRAP_STYLES[0].id);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [activeImage, setActiveImage] = useState<string>('');
   const [pinCheck, setPinCheck] = useState(selectedPinZone?.pincode ?? activeCity.defaultPincode);
   const [pinStatus, setPinStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [pairAddedId, setPairAddedId] = useState<string | null>(null);
@@ -261,9 +263,11 @@ export function ProductDetailModal({
     setNote('');
     setQuantity(1);
     setWrapId(WRAP_STYLES[0].id);
+    setSelectedVariantId(product?.variants?.[0]?.id ?? null);
+    setActiveImage(product?.image ?? '');
     setPinStatus(null);
     setPinCheck(selectedPinZone?.pincode ?? activeCity.defaultPincode);
-  }, [product?.id, selectedPinZone?.pincode, activeCity.defaultPincode]);
+  }, [product?.id, product?.image, product?.variants, selectedPinZone?.pincode, activeCity.defaultPincode]);
 
   useEffect(() => {
     if (!product) return;
@@ -295,11 +299,24 @@ export function ProductDetailModal({
   const showWrapPicker =
     product.category === 'flowers' || product.category === 'combos';
   const selectedWrap = WRAP_STYLES.find((w) => w.id === wrapId) ?? WRAP_STYLES[0];
+  const variants = product.variants ?? [];
+  const activeVariant = variants.length > 0
+    ? variants.find((v) => v.id === selectedVariantId) ?? variants[0]
+    : null;
+  const effectivePrice = activeVariant ? activeVariant.price : product.price;
+  const effectiveMrp = activeVariant
+    ? (activeVariant.mrp ?? (product.mrp && product.mrp > effectivePrice ? product.mrp : undefined))
+    : product.mrp;
   const discountPct =
-    product.mrp && product.mrp > product.price
-      ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
+    effectiveMrp && effectiveMrp > effectivePrice
+      ? Math.round(((effectiveMrp - effectivePrice) / effectiveMrp) * 100)
       : 0;
-  const lineTotal = product.price * quantity;
+  const lineTotal = effectivePrice * quantity;
+  const galleryList = [
+    product.image,
+    ...(product.galleryImages ?? []).filter((g) => g && g !== product.image),
+  ];
+  const displayedImage = activeImage || product.image;
 
   const pairSuggestions = allProducts
     .filter(
@@ -397,9 +414,9 @@ export function ProductDetailModal({
                   }`}
                 >
                   <img
-                    src={product.image}
+                    src={displayedImage}
                     alt={product.imageAlt}
-                    className={`h-full w-full ${
+                    className={`h-full w-full transition-opacity duration-300 ${
                       product.blendMultiply
                         ? 'object-contain p-8 mix-blend-multiply'
                         : isArch
@@ -409,6 +426,28 @@ export function ProductDetailModal({
                   />
                 </div>
               </div>
+              {galleryList.length > 1 && (
+                <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                  {galleryList.map((imgUrl, idx) => {
+                    const active = displayedImage === imgUrl;
+                    return (
+                      <button
+                        key={`${imgUrl}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveImage(imgUrl)}
+                        aria-label={`View photo ${idx + 1} of ${product.name}`}
+                        className={`h-16 w-16 overflow-hidden rounded-xl border-2 bg-white p-0.5 transition-all ${
+                          active
+                            ? 'border-[#450D20] ring-2 ring-[#C89D7C]/45'
+                            : 'border-[#E2D6CE] opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <img src={imgUrl} alt="" className="h-full w-full rounded-lg object-cover" />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Quiet Craft Standards Strip under Photo */}
@@ -454,20 +493,50 @@ export function ProductDetailModal({
 
             <div className="mt-4 flex flex-wrap items-baseline gap-3">
               <span className="font-editorial text-[34px] font-medium text-[#450D20] tabular-nums">
-                ₹{product.price}
+                ₹{effectivePrice.toLocaleString('en-IN')}
               </span>
-              {product.mrp && product.mrp > product.price && (
+              {effectiveMrp && effectiveMrp > effectivePrice && (
                 <>
                   <span className="text-sm text-[#6B4350]/65 line-through tabular-nums">
-                    ₹{product.mrp}
+                    ₹{effectiveMrp.toLocaleString('en-IN')}
                   </span>
                   <span className="rounded-full bg-[#E6F4EC] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#22543D] tabular-nums">
-                    You save ₹{product.mrp - product.price}
+                    You save ₹{(effectiveMrp - effectivePrice).toLocaleString('en-IN')}
                   </span>
                 </>
               )}
               <span className="text-[11px] text-[#6B4350]">Inclusive of linen wrap &amp; note card</span>
             </div>
+
+            {variants.length > 0 && (
+              <div className="mt-5">
+                <p className="text-[11px] font-semibold tracking-[0.12em] text-[#450D20] uppercase">
+                  Select Size / Stems
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {variants.map((v) => {
+                    const active = activeVariant?.id === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setSelectedVariantId(v.id)}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-medium transition-all ${
+                          active
+                            ? 'border-[#450D20] bg-[#450D20] text-white shadow-xs'
+                            : 'border-[#C89D7C]/45 bg-white text-[#2A1019] hover:border-[#450D20]/60'
+                        }`}
+                      >
+                        <span>{v.label}</span>
+                        <span className={`tabular-nums font-semibold ${active ? 'text-[#F6D68B]' : 'text-[#6E1734]'}`}>
+                          ₹{v.price.toLocaleString('en-IN')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {product.isSeasonal && (
               <p className="mt-3 rounded-2xl border border-[#C89D7C]/45 bg-[#F6E9ED]/80 px-4 py-2.5 text-xs text-[#450D20]">
@@ -638,19 +707,23 @@ export function ProductDetailModal({
               <button
                 type="button"
                 onClick={() => {
+                  const baseLabel = seller ? seller.name : product.sourceLabel;
+                  const subParts = [
+                    activeVariant ? activeVariant.label : null,
+                    showWrapPicker ? selectedWrap.label.split('&')[0].trim() : null,
+                    baseLabel,
+                  ].filter(Boolean);
                   onAddToCart({
-                    id: `${product.id}-${wrapId}-${Date.now()}`,
+                    id: `${product.id}-${activeVariant?.id ?? 'std'}-${wrapId}-${Date.now()}`,
                     productId: product.id,
-                    name: product.name,
-                    subtitle: showWrapPicker
-                      ? `${seller ? seller.name : product.sourceLabel} · ${selectedWrap.label.split('&')[0].trim()}`
-                      : seller
-                        ? seller.name
-                        : product.sourceLabel,
-                    image: product.image,
-                    unitPrice: product.price,
+                    name: activeVariant ? `${product.name} (${activeVariant.label})` : product.name,
+                    subtitle: subParts.join(' · '),
+                    image: displayedImage,
+                    unitPrice: effectivePrice,
                     quantity,
                     note: note.trim() || undefined,
+                    variantId: activeVariant?.id,
+                    variantLabel: activeVariant?.label,
                   });
                   onClose();
                 }}

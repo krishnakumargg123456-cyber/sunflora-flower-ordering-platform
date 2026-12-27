@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import {
   getCityById,
@@ -23,7 +23,9 @@ import { FloatingPetalsBackground } from './components/editorial/FloatingPetalsB
 import { WebGLHeroStage } from './components/editorial/WebGLHeroStage';
 import { FlowerMenuModal } from './components/store/FlowerMenuModal';
 import { CustomEventModal } from './components/store/CustomEventModal';
-import { AdminPortal } from './components/admin/AdminPortal';
+const AdminPortal = lazy(() =>
+  import('./components/admin/AdminPortal').then((m) => ({ default: m.AdminPortal }))
+);
 import {
   GiftAssistantModal,
   InfoPoliciesModal,
@@ -1013,12 +1015,24 @@ export default function App() {
           onClose={() => setActiveArticle(null)}
         />
 
-        <AdminPortal
-          open={adminOpen}
-          activeCity={activeCity}
-          onClose={closeAdminPortal}
-          onStorefrontSync={refreshStorefrontFromServer}
-        />
+        {adminOpen && (
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#11182E] text-white">
+                <p className="text-sm font-medium tracking-wide text-white/80">
+                  Loading SUNFLORA Command Center…
+                </p>
+              </div>
+            }
+          >
+            <AdminPortal
+              open={adminOpen}
+              activeCity={activeCity}
+              onClose={closeAdminPortal}
+              onStorefrontSync={refreshStorefrontFromServer}
+            />
+          </Suspense>
+        )}
 
         {/* Clerk SSO Redirect Callback Handler */}
         {ssoCallback && clerkConfigured && (

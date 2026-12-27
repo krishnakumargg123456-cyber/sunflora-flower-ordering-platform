@@ -268,6 +268,14 @@ export function EditorialHomepage({
   const [editFilter, setEditFilter] = useState<EditFilterId>('featured');
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
 
+  const isSectionVisible = (key: string): boolean => {
+    const sections = homepageConfig?.sections;
+    if (!sections || sections.length === 0) return true;
+    const found = sections.find((s) => s.key === key);
+    return found ? found.visible : true;
+  };
+  const resolvedHeroImage = homepageConfig?.heroImage?.trim() || HERO_IMAGE;
+
   const handleQuickAddFeedback = (product: StoreProduct) => {
     setJustAddedId(product.id);
     onQuickAdd(product);
@@ -366,6 +374,7 @@ export function EditorialHomepage({
       </section>
 
       {/* 01 · Our Story & Philosophy — Upgraded Luxury Magazine Spread */}
+      {isSectionVisible('story') && (
       <section
         ref={storyRef}
         className="relative overflow-x-clip border-b border-[#C89D7C]/25 bg-gradient-to-b from-[#FFFFFF] via-[#FBF6F3] to-[#F5E9ED] py-20 sm:py-28"
@@ -478,7 +487,7 @@ export function EditorialHomepage({
                 >
                   <div className="aspect-[4/4.35] overflow-hidden rounded-t-[999px] rounded-b-xl bg-[#F8F3F0]">
                     <img
-                      src={HERO_IMAGE}
+                      src={resolvedHeroImage}
                       alt="Abundant natural bouquet of blush and ruby garden roses, golden sunflowers, white lilies, chamomile and eucalyptus wrapped in unbleached linen"
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
@@ -547,8 +556,10 @@ export function EditorialHomepage({
           </div>
         </div>
       </section>
+      )}
 
       {/* 02 · Shop by Collection — Silk Blush Band */}
+      {isSectionVisible('collections') && (
       <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/30 pb-7 sm:flex-row sm:items-end">
@@ -628,8 +639,10 @@ export function EditorialHomepage({
           </div>
         </div>
       </section>
+      )}
 
       {/* 03 · Featured Catalogue — Interactive Tabs + Silk Porcelain Canvas */}
+      {isSectionVisible('featured-edit') && (
       <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="flex flex-col items-start justify-between gap-5 border-b border-[#C89D7C]/26 pb-7 lg:flex-row lg:items-end">
@@ -804,8 +817,10 @@ export function EditorialHomepage({
           </AnimatePresence>
         </div>
       </section>
+      )}
 
       {/* Campaign 01 · The Sunflower Muse — Real Portrait Editorial Lookbook */}
+      {isSectionVisible('lookbook') && (
       <SunflowerMuseLookbook
         activeCityName={activeCity.name}
         sunflowerProduct={products.find((p) => p.id === 'single-golden-sunflower')}
@@ -814,8 +829,10 @@ export function EditorialHomepage({
         onOpenBag={onOpenBag}
         onOpenMenu={onOpenMenu}
       />
+      )}
 
       {/* 04 · Occasions — Refined Icon Medallions & Live Counts */}
+      {isSectionVisible('occasions') && (
       <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/30 pb-7 sm:flex-row sm:items-end">
@@ -876,8 +893,10 @@ export function EditorialHomepage({
           </div>
         </div>
       </section>
+      )}
 
       {/* 05 · Bespoke Studio — Deep Velvet Wine-Noir Band */}
+      {isSectionVisible('bespoke') && (
       <section className="editorial-rose-surface relative overflow-hidden border-y border-[#C89D7C]/30 text-white">
         <div className="pointer-events-none absolute -right-24 top-10 h-96 w-96 rounded-full bg-[#C89D7C]/15 blur-3xl" />
         <div className="grid grid-cols-1 lg:grid-cols-12">
@@ -947,8 +966,10 @@ export function EditorialHomepage({
           </motion.div>
         </div>
       </section>
+      )}
 
       {/* 06 · Gift Pairings — Silk Porcelain Canvas with Direct Add */}
+      {isSectionVisible('pairings') && (
       <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
           <div className="flex flex-col items-start justify-between gap-4 border-b border-[#C89D7C]/26 pb-7 sm:flex-row sm:items-end">
@@ -1055,6 +1076,7 @@ export function EditorialHomepage({
           </div>
         </div>
       </section>
+      )}
 
       {/* 07 · Personalised Gifts — Soft Blush Atelier Band */}
       <section className="editorial-wash-champagne border-b border-[#C89D7C]/26 py-20 sm:py-24">
@@ -1105,6 +1127,7 @@ export function EditorialHomepage({
       </section>
 
       {/* 08 · Plants & Green Living — Silk Porcelain Canvas */}
+      {isSectionVisible('plants') && (
       <section className="editorial-wash-ivory border-b border-[#C89D7C]/24 py-20 sm:py-24">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-12 px-4 sm:px-8 lg:grid-cols-12 lg:gap-16 lg:px-10">
           <motion.div
@@ -1171,6 +1194,7 @@ export function EditorialHomepage({
           </motion.div>
         </div>
       </section>
+      )}
 
       {/* Sections 09–13 + Newsletter + Footer */}
       <EditorialLowerSections
@@ -1178,6 +1202,7 @@ export function EditorialHomepage({
         cities={cities}
         selectedPinZone={selectedPinZone}
         orderCount={orderCount}
+        sectionsConfig={homepageConfig?.sections}
         onSelectCity={onSelectCity}
         onSelectPinZone={onSelectPinZone}
         onOpenMenu={onOpenMenu}

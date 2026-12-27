@@ -1,5 +1,8 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express, { type Request } from 'express';
 import { z } from 'zod';
 import { CITY_REGISTRY, getCityById, lookupPinAcrossCities } from '../src/data/cities.js';
@@ -41,7 +44,7 @@ import {
   type SunfloraDatabase,
 } from './db.js';
 import { buildPaymentFromOrder } from './seedData.js';
-import { UPLOADS_DIR, verifySvixWebhook } from './integrations.js';
+import { UPLOADS_DIR, sendStudioEmail, verifySvixWebhook } from './integrations.js';
 
 function getEffectiveProducts(db: SunfloraDatabase) {
   const baseMap = new Map(STORE_PRODUCTS.map((p) => [p.id, p]));
@@ -70,6 +73,8 @@ function getEffectiveProducts(db: SunfloraDatabase) {
         image: doc.image || base.image,
         price,
         mrp: mrpVal,
+        galleryImages: doc.galleryImages?.length ? doc.galleryImages : undefined,
+        variants: doc.variants?.length ? doc.variants : undefined,
         isSeasonal,
         occasions: doc.occasions?.length ? doc.occasions : base.occasions,
         tags: doc.tags?.length ? doc.tags : base.tags,
@@ -98,6 +103,8 @@ function getEffectiveProducts(db: SunfloraDatabase) {
       stemType: (doc.stemType || 'bouquet') as (typeof STORE_PRODUCTS)[number]['stemType'],
       sourceLabel: doc.sourceLabel || 'Sunflora Studio Mathura',
       image: doc.image,
+      galleryImages: doc.galleryImages?.length ? doc.galleryImages : undefined,
+      variants: doc.variants?.length ? doc.variants : undefined,
       imageAlt: doc.name,
       description: doc.description,
       price,
@@ -302,6 +309,15 @@ app.use(
   })
 );
 app.use('/uploads', express.static(UPLOADS_DIR));
+
+// Baseline HTTP security headers
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 
 // CORS for local development / separate frontend origin
 app.use((req, res, next) => {
@@ -995,6 +1011,8 @@ const checkoutItemSchema = z.object({
   unitPrice: z.number().nonnegative().optional(),
   quantity: z.number().int().min(1).max(25),
   note: z.string().trim().max(200).optional(),
+  variantId: z.string().trim().max(80).optional(),
+  variantLabel: z.string().trim().max(80).optional(),
 });
 
 const shippingAddressSchema = z.object({
@@ -1069,12 +1087,19 @@ function computeVerifiedOrderTotals(
           error: `"${product.name}" is currently unavailable or unpublished.`,
         };
       }
-      const unitPrice = product.price;
+      const selectedVariant =
+        item.variantId && Array.isArray(product.variants)
+          ? product.variants.find((v) => v.id === item.variantId)
+          : undefined;
+      const unitPrice = selectedVariant ? selectedVariant.price : product.price;
+      const displayName = selectedVariant
+        ? `${product.name} (${selectedVariant.label})`
+        : product.name;
       subtotal += unitPrice * item.quantity;
       verifiedItems.push({
         id: item.id,
         productId: product.id,
-        name: product.name,
+        name: displayName,
         subtitle: item.subtitle || product.sourceLabel,
         image: product.image,
         unitPrice,
@@ -1341,6 +1366,13 @@ app.post('/api/orders/cod', optionalAuth, (req: AuthenticatedRequest, res) => {
     message: `Your bouquet for ${order.area}, ${order.city} (${order.deliverySlot}) is scheduled. Total payable on delivery: ₹${order.total}.`,
   });
   writeDb(db);
+  if (order.customerEmail) {
+    void sendStudioEmail({
+      to: order.customerEmail,
+      subject: `SUNFLORA Order Confirmed · ${orderId}`,
+      text: `Namaste ${order.recipientName},\n\nThank you for ordering from SUNFLORA!\nOrder ID: ${orderId}\nPayment: Cash on Delivery (₹${order.total.toLocaleString('en-IN')})\nDelivery: ${order.deliveryDate} (${order.deliverySlot}) · ${order.area}, ${order.city}\n\nWarm regards,\nSUNFLORA Mathura`,
+    });
+  }
   res.status(201).json({ ok: true, order });
 });
 
@@ -1573,6 +1605,13 @@ app.post('/api/payments/razorpay/verify', optionalAuth, (req: AuthenticatedReque
     });
   }
   writeDb(db);
+  if (!wasAlreadyPaid && verifiedOrder.customerEmail) {
+    void sendStudioEmail({
+      to: verifiedOrder.customerEmail,
+      subject: `SUNFLORA Payment Confirmed · ${verifiedOrder.orderId}`,
+      text: `Namaste ${verifiedOrder.recipientName},\n\nWe have received ₹${verifiedOrder.total.toLocaleString('en-IN')} for order ${verifiedOrder.orderId} (${verifiedOrder.paymentMethod.toUpperCase()}).\nDelivery: ${verifiedOrder.deliveryDate} (${verifiedOrder.deliverySlot}) · ${verifiedOrder.area}, ${verifiedOrder.city}\n\nOur florists are preparing your arrangement.\nSUNFLORA Mathura`,
+    });
+  }
 
   res.json({ ok: true, verified: true, order: verifiedOrder });
 });
@@ -1680,6 +1719,14 @@ app.patch('/api/orders/:orderId/status', requireAdminAccess, (req, res) => {
     message: `Your bouquet for ${updated.area}, ${updated.city} moved to "${ORDER_STAGES[stageIndex] ?? updated.orderStatus}".`,
   });
   writeDb(db);
+  if (updated.customerEmail) {
+    const stageName = ORDER_STAGES[stageIndex] ?? updated.orderStatus;
+    void sendStudioEmail({
+      to: updated.customerEmail,
+      subject: `SUNFLORA Order Update · ${updated.orderId} — ${stageName}`,
+      text: `Namaste ${updated.recipientName},\n\nYour SUNFLORA order ${updated.orderId} has moved to: ${stageName}.\nDelivery Window: ${updated.deliveryDate} (${updated.deliverySlot}) · ${updated.area}, ${updated.city}\n\nWarm regards,\nSUNFLORA Mathura`,
+    });
+  }
   res.json({ ok: true, order: updated });
 });
 
@@ -2215,6 +2262,13 @@ app.post('/api/orders/:orderId/cancel', requireAuth, (req: AuthenticatedRequest,
         : `Your order was cancelled and reserved stock has been restored.`,
   });
   writeDb(db);
+  if (cancelledOrder.customerEmail) {
+    void sendStudioEmail({
+      to: cancelledOrder.customerEmail,
+      subject: `SUNFLORA Order Cancelled · ${cancelledOrder.orderId}`,
+      text: `Namaste ${cancelledOrder.recipientName},\n\nYour order ${cancelledOrder.orderId} has been cancelled.${cancelledOrder.paymentStatus === 'refunded' ? ` A refund of ₹${cancelledOrder.total.toLocaleString('en-IN')} has been initiated.` : ''}\n\nNeed help? Contact ${db.storeSettings.supportEmail}.\nSUNFLORA Mathura`,
+    });
+  }
   res.json({ ok: true, order: list[idx], orders: list });
 });
 
@@ -2262,6 +2316,20 @@ app.delete('/api/diary/:id', requireAuth, (req: AuthenticatedRequest, res) => {
 app.use('/api', (_req, res) => {
   res.status(404).json({ ok: false, error: 'API endpoint not found.' });
 });
+
+// Single-server production static serving for built Vite frontend (dist/)
+const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(__serverDir, '..', 'dist');
+if (process.env.NODE_ENV === 'production' && fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(DIST_DIR, 'index.html'));
+  });
+}
 
 async function startServer() {
   const storage = await initDb();
