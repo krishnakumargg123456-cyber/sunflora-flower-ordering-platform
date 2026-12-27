@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -9,9 +9,11 @@ import {
   CreditCard,
   Download,
   Mail,
+  MapPin,
   Plus,
   RotateCcw,
   Search,
+  Send,
   ShieldCheck,
   Sparkles,
   Star,
@@ -20,6 +22,7 @@ import {
   Truck,
   Users,
 } from 'lucide-react';
+import { ImageUploadField } from './ImageUploadField';
 import {
   Bar,
   BarChart,
@@ -742,6 +745,7 @@ export function MarketingHomepageView({ homepage, banners, onChanged, onToast }:
   const [draft, setDraft] = useState<HomepageConfigDto | null>(homepage);
   const [bannerTitle, setBannerTitle] = useState('');
   const [bannerSub, setBannerSub] = useState('');
+  const [bannerImage, setBannerImage] = useState('/src/assets/images/velvet_rose_korean_1798126023498.jpg');
   if (!draft && homepage) setDraft(homepage);
   if (!draft) return null;
 
@@ -763,7 +767,7 @@ export function MarketingHomepageView({ homepage, banners, onChanged, onToast }:
         <button
           type="button"
           onClick={async () => {
-            const r = await adminApi.updateHomepage({ announcementBar: draft.announcementBar, heroHeading: draft.heroHeading, heroSubtitle: draft.heroSubtitle, heroBadge: draft.heroBadge, heroCtaText: draft.heroCtaText, sections: draft.sections });
+            const r = await adminApi.updateHomepage({ announcementBar: draft.announcementBar, heroHeading: draft.heroHeading, heroSubtitle: draft.heroSubtitle, heroBadge: draft.heroBadge, heroCtaText: draft.heroCtaText, heroImage: draft.heroImage, sections: draft.sections });
             if (r.ok) { onToast('Published to live website!'); await onChanged(); }
           }}
           className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#243B73] px-4 text-[12px] font-medium text-white"
@@ -782,6 +786,13 @@ export function MarketingHomepageView({ homepage, banners, onChanged, onToast }:
             <input value={draft.heroBadge} onChange={(e) => setDraft({ ...draft, heroBadge: e.target.value })} placeholder="Hero badge" className="h-9 rounded-xl border border-[#E9EAE7] px-3" />
             <input value={draft.heroCtaText} onChange={(e) => setDraft({ ...draft, heroCtaText: e.target.value })} placeholder="Button text" className="h-9 rounded-xl border border-[#E9EAE7] px-3" />
           </div>
+          <ImageUploadField
+            label="Hero Background Photo"
+            value={draft.heroImage}
+            folder="sunflora-banners"
+            onChange={(url) => setDraft({ ...draft, heroImage: url })}
+            onToast={onToast}
+          />
         </div>
         <div className="rounded-2xl border border-[#E9EAE7] bg-white p-5 text-[12.5px] lg:col-span-5">
           <h2 className="text-[16px] font-semibold text-[#192238]">Section Order</h2>
@@ -814,10 +825,17 @@ export function MarketingHomepageView({ homepage, banners, onChanged, onToast }:
             </div>
           ))}
         </div>
-        <form onSubmit={async (e) => { e.preventDefault(); if (!bannerTitle.trim()) return; await adminApi.saveBanner({ title: bannerTitle.trim(), subtitle: bannerSub.trim(), active: true }); setBannerTitle(''); setBannerSub(''); onToast('Banner added'); await onChanged(); }} className="space-y-3 rounded-2xl border border-[#E9EAE7] bg-white p-5 text-[12.5px] lg:col-span-5">
+        <form onSubmit={async (e) => { e.preventDefault(); if (!bannerTitle.trim()) return; await adminApi.saveBanner({ title: bannerTitle.trim(), subtitle: bannerSub.trim(), image: bannerImage.trim(), active: true }); setBannerTitle(''); setBannerSub(''); onToast('Banner added'); await onChanged(); }} className="space-y-3 rounded-2xl border border-[#E9EAE7] bg-white p-5 text-[12.5px] lg:col-span-5">
           <h3 className="font-semibold text-[#192238]">New Promo Banner</h3>
           <input required value={bannerTitle} onChange={(e) => setBannerTitle(e.target.value)} placeholder="Banner title" className="h-9 w-full rounded-xl border border-[#E9EAE7] px-3" />
           <input value={bannerSub} onChange={(e) => setBannerSub(e.target.value)} placeholder="Offer subtitle" className="h-9 w-full rounded-xl border border-[#E9EAE7] px-3" />
+          <ImageUploadField
+            label="Banner Photo"
+            value={bannerImage}
+            folder="sunflora-banners"
+            onChange={setBannerImage}
+            onToast={onToast}
+          />
           <button type="submit" className="h-9 w-full rounded-xl bg-[#243B73] font-medium text-white">Save Banner</button>
         </form>
       </div>
@@ -868,44 +886,198 @@ export function CouponsView({ coupons, onChanged, onToast }: { coupons: CouponRe
 
 export function SupportReviewsView({ reviews, tickets, customOrders, onChanged, onToast }: { reviews: ReviewDto[]; tickets: Array<{ ticketId: string; name: string; email: string; topic: string; message: string; status: string; adminReply?: string }>; customOrders: CustomOrderDto[]; onChanged: () => Promise<void>; onToast: (m: string) => void }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [reviewDrafts, setReviewDrafts] = useState<Record<string, string>>({});
+  const [quoteDrafts, setQuoteDrafts] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   return (
     <div className="space-y-6">
-      <h1 className="text-[26px] font-semibold text-[#192238]">Help, Support &amp; Reviews</h1>
+      <h1 className="text-[26px] font-semibold text-[#192238]">Help, Support, Reviews &amp; Events</h1>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="space-y-3">
           <h2 className="flex items-center gap-2 text-[16px] font-semibold text-[#192238]"><Mail className="h-4 w-4 text-[#628DEB]" /> Support Tickets ({tickets.length})</h2>
           {tickets.length === 0 ? <div className="rounded-2xl border border-[#E9EAE7] bg-white py-10 text-center text-[12.5px] text-[#858B98]">No tickets yet.</div> : tickets.map((t) => (
             <div key={t.ticketId} className="space-y-2 rounded-2xl border border-[#E9EAE7] bg-white p-4 text-[12.5px]">
-              <div className="flex justify-between"><span className="font-semibold text-[#192238]">{t.name} · {t.topic}</span><span className="rounded-full bg-[#FEF5E9] px-2.5 py-0.5 text-[10.5px] font-semibold text-[#A86512]">{t.status}</span></div>
+              <div className="flex justify-between gap-2">
+                <div>
+                  <span className="font-semibold text-[#192238]">{t.name} · {t.topic}</span>
+                  <p className="text-[11px] text-[#858B98]">{t.email}</p>
+                </div>
+                <span className={`h-fit rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold capitalize ${t.status === 'replied' ? 'bg-[#EDF6F2] text-[#35725B]' : 'bg-[#FEF5E9] text-[#A86512]'}`}>{t.status}</span>
+              </div>
               <p className="text-[#858B98]">{t.message}</p>
               <div className="flex gap-2">
-                <input value={drafts[t.ticketId] ?? t.adminReply ?? ''} onChange={(e) => setDrafts({ ...drafts, [t.ticketId]: e.target.value })} placeholder="Reply..." className="h-8 flex-1 rounded-lg border border-[#E9EAE7] px-2.5" />
-                <button type="button" onClick={async () => { await adminApi.updateInquiry(t.ticketId, { status: 'replied', adminReply: drafts[t.ticketId] ?? '' }); onToast('Reply sent'); await onChanged(); }} className="rounded-lg bg-[#243B73] px-3 text-[11px] font-medium text-white">Send</button>
+                <input value={drafts[t.ticketId] ?? t.adminReply ?? ''} onChange={(e) => setDrafts({ ...drafts, [t.ticketId]: e.target.value })} placeholder="Write studio reply..." className="h-8 flex-1 rounded-lg border border-[#E9EAE7] px-2.5 text-[12px]" />
+                <button
+                  type="button"
+                  disabled={busyId === t.ticketId}
+                  onClick={async () => {
+                    setBusyId(t.ticketId);
+                    await adminApi.updateInquiry(t.ticketId, { status: 'replied', adminReply: (drafts[t.ticketId] ?? '').trim() });
+                    setBusyId(null);
+                    onToast('Reply saved & email queued');
+                    await onChanged();
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#243B73] px-3 text-[11px] font-medium text-white hover:bg-[#1b2e5a] disabled:opacity-60"
+                >
+                  <Send className="h-3 w-3" /> Send
+                </button>
               </div>
             </div>
           ))}
         </div>
 
         <div className="space-y-3">
-          <h2 className="flex items-center gap-2 text-[16px] font-semibold text-[#192238]"><Star className="h-4 w-4 text-[#F2A34A]" /> Reviews ({reviews.length})</h2>
+          <h2 className="flex items-center gap-2 text-[16px] font-semibold text-[#192238]"><Star className="h-4 w-4 text-[#F2A34A]" /> Reviews &amp; Studio Replies ({reviews.length})</h2>
           {reviews.length === 0 ? <div className="rounded-2xl border border-[#E9EAE7] bg-white py-10 text-center text-[12.5px] text-[#858B98]">No reviews yet.</div> : reviews.map((r) => (
-            <div key={r.id} className="rounded-2xl border border-[#E9EAE7] bg-white p-4 text-[12.5px]">
-              <div className="flex justify-between"><span className="font-semibold text-[#192238]">{r.name} · {r.rating}★</span><button type="button" onClick={async () => { await adminApi.moderateReview(r.id, { status: r.status === 'hidden' ? 'published' : 'hidden' }); onToast('Updated'); await onChanged(); }} className="rounded-full bg-[#F5F5F0] px-2.5 py-0.5 text-[10.5px] font-semibold uppercase">{r.status ?? 'published'}</button></div>
-              <p className="mt-1 text-[#858B98]">{r.text}</p>
+            <div key={r.id} className="space-y-2.5 rounded-2xl border border-[#E9EAE7] bg-white p-4 text-[12.5px]">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="font-semibold text-[#192238]">{r.name} · {r.rating}★</span>
+                  <p className="text-[11px] text-[#858B98]">{r.area} · {r.product}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await adminApi.moderateReview(r.id, { status: r.status === 'hidden' ? 'published' : 'hidden' });
+                    onToast(r.status === 'hidden' ? 'Review published live' : 'Review hidden from site');
+                    await onChanged();
+                  }}
+                  className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase ${r.status === 'hidden' ? 'bg-[#FCEBED] text-[#B43E54]' : 'bg-[#EDF6F2] text-[#35725B]'}`}
+                >
+                  {r.status ?? 'published'}
+                </button>
+              </div>
+              <p className="text-[#192238]/85">“{r.text}”</p>
+              {r.adminReply && (
+                <div className="rounded-xl border border-[#E9EAE7] bg-[#F5F5F0] px-3 py-2 text-[11.5px]">
+                  <span className="font-semibold text-[#243B73]">Live Studio Reply: </span>
+                  <span className="text-[#192238]/80">{r.adminReply}</span>
+                </div>
+              )}
+              <div className="flex gap-2">
+                <input
+                  value={reviewDrafts[r.id] ?? r.adminReply ?? ''}
+                  onChange={(e) => setReviewDrafts({ ...reviewDrafts, [r.id]: e.target.value })}
+                  placeholder="Write public reply shown under this review..."
+                  className="h-8 flex-1 rounded-lg border border-[#E9EAE7] bg-[#F5F5F0]/50 px-2.5 text-[11.5px] focus:border-[#243B73] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={busyId === r.id}
+                  onClick={async () => {
+                    setBusyId(r.id);
+                    const replyText = (reviewDrafts[r.id] ?? r.adminReply ?? '').trim();
+                    const res = await adminApi.moderateReview(r.id, { status: 'published', adminReply: replyText });
+                    setBusyId(null);
+                    if (res.ok) {
+                      onToast(replyText ? 'Studio reply published on website!' : 'Reply cleared');
+                      await onChanged();
+                    }
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#243B73] px-3 text-[11px] font-medium text-white hover:bg-[#1b2e5a] disabled:opacity-60"
+                >
+                  <Send className="h-3 w-3" /> Reply
+                </button>
+              </div>
             </div>
           ))}
-          {customOrders.length > 0 && (
-            <div className="space-y-2 pt-3">
-              <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-[#192238]"><Sparkles className="h-4 w-4 text-[#8274D8]" /> Custom Events ({customOrders.length})</h3>
-              {customOrders.map((c) => (
-                <div key={c.id} className="flex items-center justify-between rounded-2xl border border-[#E9EAE7] bg-white p-4 text-[12px]">
-                  <div><p className="font-semibold">{c.name} · {c.eventType}</p><p className="text-[#858B98]">Budget {fmtINR(c.budget)}</p></div>
-                  {c.status !== 'converted' && <button type="button" onClick={async () => { await adminApi.updateCustomOrder(c.id, { status: 'converted', quoteAmount: c.budget }); onToast('Converted to Order'); await onChanged(); }} className="rounded-lg bg-[#243B73] px-3 py-1.5 text-[11px] font-medium text-white">Convert</button>}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
+      </div>
+
+      {/* Custom Event & Wedding Enquiries */}
+      <div className="space-y-3 pt-2">
+        <h2 className="flex items-center gap-2 text-[16px] font-semibold text-[#192238]">
+          <Sparkles className="h-4 w-4 text-[#8274D8]" /> Custom Events &amp; Wedding Enquiries ({customOrders.length})
+        </h2>
+        {customOrders.length === 0 ? (
+          <div className="rounded-2xl border border-[#E9EAE7] bg-white py-10 text-center text-[12.5px] text-[#858B98]">
+            Customer enquiries submitted from the Bespoke Event &amp; Wedding modal appear here instantly.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+            {customOrders.map((c) => {
+              const qVal = quoteDrafts[c.id] ?? String(c.quoteAmount ?? c.budget ?? '');
+              return (
+                <div key={c.id} className="space-y-2.5 rounded-2xl border border-[#E9EAE7] bg-white p-4 text-[12px]">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[13.5px] font-semibold text-[#192238]">{c.name} · {c.eventType}</p>
+                      <p className="text-[11px] text-[#858B98]">
+                        {c.phone}{c.email ? ` · ${c.email}` : ''} · Date: {c.eventDate || 'Flexible'}
+                      </p>
+                    </div>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                      c.status === 'converted'
+                        ? 'bg-[#EDF6F2] text-[#35725B]'
+                        : c.status === 'quoted'
+                          ? 'bg-[#EEF3FE] text-[#243B73]'
+                          : c.status === 'rejected'
+                            ? 'bg-[#FCEBED] text-[#B43E54]'
+                            : 'bg-[#FEF5E9] text-[#A86512]'
+                    }`}>
+                      {c.status}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-[#192238]/80">
+                    <strong>Palette:</strong> {c.palette} · <strong>Budget:</strong> {fmtINR(c.budget)}
+                  </p>
+                  <p className="rounded-xl bg-[#F5F5F0] px-3 py-2 text-[11.5px] text-[#192238]/85">{c.notes}</p>
+                  {c.linkedOrderId && (
+                    <p className="text-[11px] font-semibold text-[#35725B]">Linked Order: {c.linkedOrderId}</p>
+                  )}
+                  {c.status !== 'converted' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <input
+                        type="number"
+                        min={199}
+                        value={qVal}
+                        onChange={(e) => setQuoteDrafts({ ...quoteDrafts, [c.id]: e.target.value })}
+                        placeholder="Quote ₹"
+                        className="h-8 w-28 rounded-lg border border-[#E9EAE7] px-2.5 text-[11.5px] tabular-nums"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminApi.updateCustomOrder(c.id, { status: 'quoted', quoteAmount: Number(qVal) || c.budget });
+                          onToast('Quote saved & synced');
+                          await onChanged();
+                        }}
+                        className="h-8 rounded-lg border border-[#243B73]/30 bg-[#EEF3FE] px-3 text-[11px] font-semibold text-[#243B73]"
+                      >
+                        Send Quote
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await adminApi.updateCustomOrder(c.id, { status: 'converted', quoteAmount: Number(qVal) || c.budget });
+                          onToast('Converted to Order!');
+                          await onChanged();
+                        }}
+                        className="h-8 rounded-lg bg-[#243B73] px-3 text-[11px] font-semibold text-white"
+                      >
+                        Convert
+                      </button>
+                      {c.status !== 'rejected' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminApi.updateCustomOrder(c.id, { status: 'rejected' });
+                            onToast('Marked rejected');
+                            await onChanged();
+                          }}
+                          className="h-8 rounded-lg border border-[#B43E54]/30 px-2.5 text-[11px] font-medium text-[#B43E54] hover:bg-[#FCEBED]"
+                        >
+                          Reject
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -927,7 +1099,32 @@ export function ReportsSettingsLogsView({
   onToast: (m: string) => void;
 }) {
   const [draft, setDraft] = useState<StoreSettingsDto | null>(settings);
+  const [zones, setZones] = useState<Array<{ pincode: string; areaLabel: string; sameDay: boolean; deliveryFee: number; cutoff: string; freeAbove: number }>>([]);
+  const [integrations, setIntegrations] = useState<{
+    database: { mode: string; dbName: string; atlasConfigured: boolean };
+    razorpay: { mode: 'live' | 'test' | 'unconfigured'; configured: boolean };
+    razorpayWebhook: { configured: boolean };
+    cloudinary: { configured: boolean; mode: 'cloudinary' | 'local-uploads' };
+    email: { configured: boolean; provider: 'resend' | 'in-app-only' };
+    clerkWebhook: { configured: boolean; mode: 'svix-verified' | 'manual-sync' };
+  } | null>(null);
+  const [savingZone, setSavingZone] = useState<string | null>(null);
+
   if (!draft && settings) setDraft(settings);
+
+  useEffect(() => {
+    if (mode !== 'settings') return;
+    let active = true;
+    void adminApi.getZones().then((r) => {
+      if (active && r.ok && r.data?.zones) setZones(r.data.zones);
+    });
+    void adminApi.getIntegrationsStatus().then((r) => {
+      if (active && r.ok && r.data?.integrations) setIntegrations(r.data.integrations);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mode]);
 
   const downloadCsv = () => {
     const header = 'OrderID,Customer,Date,Amount,Payment,Status\n';
@@ -972,16 +1169,151 @@ export function ReportsSettingsLogsView({
 
   if (!draft) return null;
   return (
-    <form onSubmit={async (e) => { e.preventDefault(); await adminApi.updateSettings(draft); onToast('Settings saved'); await onChanged(); }} className="max-w-2xl space-y-4 rounded-2xl border border-[#E9EAE7] bg-white p-6 text-[12.5px]">
-      <h1 className="text-[24px] font-semibold text-[#192238]">Store Settings</h1>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div><label className="font-medium text-[#192238]">Store Name</label><input value={draft.storeName} onChange={(e) => setDraft({ ...draft, storeName: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
-        <div><label className="font-medium text-[#192238]">Support Email</label><input value={draft.supportEmail} onChange={(e) => setDraft({ ...draft, supportEmail: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
-        <div><label className="font-medium text-[#192238]">Free Delivery Above (₹)</label><input type="number" value={draft.freeDeliveryAbove} onChange={(e) => setDraft({ ...draft, freeDeliveryAbove: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3 tabular-nums" /></div>
-        <div><label className="font-medium text-[#192238]">COD Max Amount (₹)</label><input type="number" value={draft.codMaxAmount} onChange={(e) => setDraft({ ...draft, codMaxAmount: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3 tabular-nums" /></div>
+    <div className="space-y-6">
+      <form onSubmit={async (e) => { e.preventDefault(); await adminApi.updateSettings(draft); onToast('Store settings saved & synced!'); await onChanged(); }} className="space-y-4 rounded-2xl border border-[#E9EAE7] bg-white p-6 text-[12.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-[24px] font-semibold text-[#192238]">Store Settings</h1>
+            <p className="text-[12.5px] text-[#858B98]">Syncs live to storefront footer, PIN checker, checkout &amp; COD rules.</p>
+          </div>
+          <button type="submit" className="rounded-xl bg-[#243B73] px-5 py-2.5 text-[12px] font-semibold text-white hover:bg-[#1b2e5a]">Save Settings</button>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div><label className="font-medium text-[#192238]">Store Name</label><input value={draft.storeName} onChange={(e) => setDraft({ ...draft, storeName: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
+          <div className="sm:col-span-2"><label className="font-medium text-[#192238]">Tagline</label><input value={draft.tagline} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
+          <div><label className="font-medium text-[#192238]">Support Email</label><input value={draft.supportEmail} onChange={(e) => setDraft({ ...draft, supportEmail: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
+          <div><label className="font-medium text-[#192238]">Support Hours</label><input value={draft.supportHours} onChange={(e) => setDraft({ ...draft, supportHours: e.target.value })} placeholder="8 AM – 8 PM IST" className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
+          <div><label className="font-medium text-[#192238]">Default PIN Code</label><input value={draft.defaultPincode} onChange={(e) => setDraft({ ...draft, defaultPincode: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3 tabular-nums" /></div>
+          <div><label className="font-medium text-[#192238]">City</label><input value={draft.city} onChange={(e) => setDraft({ ...draft, city: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
+          <div><label className="font-medium text-[#192238]">State</label><input value={draft.state} onChange={(e) => setDraft({ ...draft, state: e.target.value })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3" /></div>
+          <div><label className="font-medium text-[#192238]">Free Delivery Above (₹)</label><input type="number" min={0} value={draft.freeDeliveryAbove} onChange={(e) => setDraft({ ...draft, freeDeliveryAbove: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3 tabular-nums" /></div>
+          <div><label className="font-medium text-[#192238]">COD Max Amount (₹)</label><input type="number" min={0} value={draft.codMaxAmount} onChange={(e) => setDraft({ ...draft, codMaxAmount: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-xl border border-[#E9EAE7] px-3 tabular-nums" /></div>
+        </div>
+        <label className="inline-flex items-center gap-2 font-medium text-[#192238]">
+          <input type="checkbox" checked={draft.codEnabled} onChange={(e) => setDraft({ ...draft, codEnabled: e.target.checked })} className="accent-[#243B73]" />
+          Enable Cash on Delivery (COD)
+        </label>
+      </form>
+
+      {/* Delivery Zones Editor */}
+      <div className="rounded-2xl border border-[#E9EAE7] bg-white p-6 text-[12.5px]">
+        <h2 className="flex items-center gap-2 text-[18px] font-semibold text-[#192238]">
+          <MapPin className="h-4 w-4 text-[#628DEB]" /> Delivery Zones &amp; Fees ({zones.length})
+        </h2>
+        <p className="mt-0.5 text-[12px] text-[#858B98]">Toggle same-day eligibility, delivery fee &amp; cutoff per Mathura PIN code.</p>
+        <div className="mt-4 space-y-2.5">
+          {zones.map((z) => (
+            <div key={z.pincode} className="grid grid-cols-1 items-center gap-3 rounded-xl border border-[#E9EAE7] bg-[#F5F5F0]/60 p-3.5 md:grid-cols-12">
+              <div className="md:col-span-4">
+                <p className="font-semibold tabular-nums text-[#192238]">{z.pincode} · {z.areaLabel}</p>
+                <p className="text-[11px] text-[#858B98]">Free above {fmtINR(draft.freeDeliveryAbove)}</p>
+              </div>
+              <label className="flex items-center gap-2 text-[11.5px] font-medium md:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={z.sameDay}
+                  onChange={(e) => setZones(zones.map((x) => (x.pincode === z.pincode ? { ...x, sameDay: e.target.checked } : x)))}
+                  className="accent-[#5C9D83]"
+                />
+                Same-Day
+              </label>
+              <div className="flex items-center gap-1.5 md:col-span-2">
+                <span className="text-[11px] text-[#858B98]">₹</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={z.deliveryFee}
+                  onChange={(e) => setZones(zones.map((x) => (x.pincode === z.pincode ? { ...x, deliveryFee: Number(e.target.value) } : x)))}
+                  className="h-8 w-full rounded-lg border border-[#E9EAE7] bg-white px-2 text-[12px] tabular-nums"
+                />
+              </div>
+              <input
+                value={z.cutoff}
+                onChange={(e) => setZones(zones.map((x) => (x.pincode === z.pincode ? { ...x, cutoff: e.target.value } : x)))}
+                placeholder="6:30 PM"
+                className="h-8 rounded-lg border border-[#E9EAE7] bg-white px-2.5 text-[12px] md:col-span-2"
+              />
+              <button
+                type="button"
+                disabled={savingZone === z.pincode}
+                onClick={async () => {
+                  setSavingZone(z.pincode);
+                  const r = await adminApi.updateZone(z.pincode, { sameDay: z.sameDay, deliveryFee: z.deliveryFee, cutoff: z.cutoff });
+                  setSavingZone(null);
+                  if (r.ok) {
+                    onToast(`Zone ${z.pincode} updated live!`);
+                    await onChanged();
+                  }
+                }}
+                className="h-8 rounded-lg bg-[#243B73] px-3 text-[11px] font-semibold text-white hover:bg-[#1b2e5a] disabled:opacity-60 md:col-span-2"
+              >
+                {savingZone === z.pincode ? 'Saving…' : 'Save Zone'}
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
-      <label className="flex items-center gap-2 font-medium text-[#192238]"><input type="checkbox" checked={draft.codEnabled} onChange={(e) => setDraft({ ...draft, codEnabled: e.target.checked })} className="accent-[#243B73]" /> Enable Cash on Delivery</label>
-      <button type="submit" className="rounded-xl bg-[#243B73] px-5 py-2.5 text-[12px] font-medium text-white">Save Settings</button>
-    </form>
+
+      {/* Live Production Integrations Status */}
+      {integrations && (
+        <div className="rounded-2xl border border-[#E9EAE7] bg-white p-6 text-[12.5px]">
+          <h2 className="flex items-center gap-2 text-[18px] font-semibold text-[#192238]">
+            <ShieldCheck className="h-4 w-4 text-[#5C9D83]" /> Production Integrations Status
+          </h2>
+          <p className="mt-0.5 text-[12px] text-[#858B98]">Live configuration check from server environment (keys never exposed).</p>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                name: 'MongoDB Atlas',
+                ok: integrations.database.mode === 'mongodb-atlas',
+                detail: integrations.database.mode === 'mongodb-atlas' ? `Connected · ${integrations.database.dbName}` : `Fallback active (${integrations.database.mode})`,
+                hint: 'Whitelist current IP in Atlas Network Access',
+              },
+              {
+                name: 'Razorpay Payments',
+                ok: integrations.razorpay.configured,
+                detail: `Mode: ${integrations.razorpay.mode.toUpperCase()}`,
+                hint: 'Switch to rzp_live_ keys for production',
+              },
+              {
+                name: 'Razorpay Webhook',
+                ok: integrations.razorpayWebhook.configured,
+                detail: integrations.razorpayWebhook.configured ? 'HMAC-SHA256 Ready' : 'Not configured yet',
+                hint: 'Set RAZORPAY_WEBHOOK_SECRET in .env',
+              },
+              {
+                name: 'Media Uploads',
+                ok: true,
+                detail: integrations.cloudinary.configured ? 'Cloudinary CDN Active' : 'Local /public/uploads Active',
+                hint: 'Add CLOUDINARY_* keys for CDN storage',
+              },
+              {
+                name: 'Email Notifications',
+                ok: integrations.email.configured,
+                detail: integrations.email.configured ? 'Resend Email Active' : 'In-App Notifications Only',
+                hint: 'Add RESEND_API_KEY in .env for emails',
+              },
+              {
+                name: 'Clerk Webhook (Svix)',
+                ok: integrations.clerkWebhook.configured,
+                detail: integrations.clerkWebhook.configured ? 'Svix Verified' : 'Manual API Sync Active',
+                hint: 'Add CLERK_WEBHOOK_SECRET in .env',
+              },
+            ].map((item) => (
+              <div key={item.name} className="rounded-xl border border-[#E9EAE7] bg-[#F5F5F0]/60 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#192238]">{item.name}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.ok ? 'bg-[#EDF6F2] text-[#35725B]' : 'bg-[#FEF5E9] text-[#A86512]'}`}>
+                    {item.ok ? 'Active' : 'Pending'}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11.5px] font-medium text-[#192238]/85">{item.detail}</p>
+                <p className="mt-1 text-[10.5px] text-[#858B98]">{item.hint}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

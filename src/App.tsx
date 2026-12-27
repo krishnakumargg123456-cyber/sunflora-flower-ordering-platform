@@ -22,6 +22,7 @@ import { EditorialHomepage } from './components/editorial/EditorialHomepage';
 import { FloatingPetalsBackground } from './components/editorial/FloatingPetalsBackground';
 import { WebGLHeroStage } from './components/editorial/WebGLHeroStage';
 import { FlowerMenuModal } from './components/store/FlowerMenuModal';
+import { CustomEventModal } from './components/store/CustomEventModal';
 import { AdminPortal } from './components/admin/AdminPortal';
 import {
   GiftAssistantModal,
@@ -234,6 +235,7 @@ export default function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [giftFinderOpen, setGiftFinderOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
+  const [customEventOpen, setCustomEventOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminUrl());
   // Sync categories from live MongoDB so custom admin categories reflect in Flower Shop
   const [liveCategories, setLiveCategories] = useState<
@@ -830,6 +832,7 @@ export default function App() {
               }
               onOpenShowcase={handleScrollToAnimation}
               onOpenAuth={() => navigateAuth(isSignedIn ? 'account' : 'register')}
+              onOpenCustomEvent={() => setCustomEventOpen(true)}
             />
           </div>
         </div>
@@ -987,6 +990,12 @@ export default function App() {
           activeCity={activeCity}
           onClose={() => setTrackerOpen(false)}
           onOpenMenu={() => handleOpenMenuWith({ section: 'all' })}
+        />
+
+        <CustomEventModal
+          open={customEventOpen}
+          activeCity={activeCity}
+          onClose={() => setCustomEventOpen(false)}
         />
 
         <InfoPoliciesModal

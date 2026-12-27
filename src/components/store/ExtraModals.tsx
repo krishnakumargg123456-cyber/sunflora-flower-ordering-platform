@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Download,
   Droplets,
   Feather,
   FileText,
@@ -177,6 +178,41 @@ export function OrderTrackerModal({
     window.setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1600);
   };
 
+  const buildInvoiceHtml = (inv: NonNullable<typeof activeInvoice>) => {
+    const rows = inv.items
+      .map(
+        (it) =>
+          `<tr><td style="padding:10px 0;border-bottom:1px solid #ece3dc">${it.name}</td><td style="padding:10px 0;border-bottom:1px solid #ece3dc;text-align:center">${it.quantity}</td><td style="padding:10px 0;border-bottom:1px solid #ece3dc;text-align:right">₹${it.unitPrice.toLocaleString('en-IN')}</td><td style="padding:10px 0;border-bottom:1px solid #ece3dc;text-align:right;font-weight:600">₹${(it.unitPrice * it.quantity).toLocaleString('en-IN')}</td></tr>`
+      )
+      .join('');
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>SUNFLORA Invoice ${inv.invoiceNumber}</title></head><body style="font-family:Georgia,serif;background:#fbf6f3;color:#2a1019;margin:0;padding:32px"><div style="max-width:720px;margin:0 auto;background:#fff;border:1px solid #d9c3b2;border-radius:16px;padding:32px"><div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #450d20;padding-bottom:18px"><div><h1 style="margin:0;font-size:28px;color:#450d20;letter-spacing:0.06em">SUNFLORA</h1><p style="margin:4px 0 0;font-family:sans-serif;font-size:12px;color:#6b4350">Fresh Flowers &amp; Thoughtful Gifts · Mathura, Uttar Pradesh</p></div><div style="text-align:right;font-family:sans-serif;font-size:12px"><p style="margin:0;font-weight:700;color:#6e1734">${inv.invoiceNumber}</p><p style="margin:4px 0 0;color:#6b4350">Order: ${inv.orderId}</p><p style="margin:2px 0 0;color:#6b4350">Issued: ${new Date(inv.issuedAt).toLocaleDateString('en-IN')}</p></div></div><div style="display:flex;justify-content:space-between;gap:16px;padding:18px 0;font-family:sans-serif;font-size:12.5px"><div><p style="margin:0;color:#9e6b4f;text-transform:uppercase;font-size:10px;letter-spacing:.12em">Delivered To</p><p style="margin:4px 0 0;font-weight:600">${inv.recipientName}</p><p style="margin:2px 0 0;color:#6b4350">${inv.area}, ${inv.city} – ${inv.pincode}</p></div><div style="text-align:right"><p style="margin:0;color:#9e6b4f;text-transform:uppercase;font-size:10px;letter-spacing:.12em">Delivery &amp; Payment</p><p style="margin:4px 0 0;font-weight:600">${inv.deliveryDate} · ${inv.deliverySlot}</p><p style="margin:2px 0 0;color:#6b4350">${(inv.paymentMethod || 'cod').toUpperCase()} (${inv.paymentStatus || 'pending'})${inv.razorpayPaymentId ? ' · ' + inv.razorpayPaymentId : ''}</p></div></div><table style="width:100%;border-collapse:collapse;font-family:sans-serif;font-size:13px"><thead><tr style="border-bottom:1.5px solid #c89d7c;color:#6e1734;font-size:11px;text-transform:uppercase;letter-spacing:.08em"><th style="padding:8px 0;text-align:left">Item</th><th style="padding:8px 0;text-align:center">Qty</th><th style="padding:8px 0;text-align:right">Rate</th><th style="padding:8px 0;text-align:right">Amount</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:18px;margin-left:auto;max-width:260px;font-family:sans-serif;font-size:13px"><div style="display:flex;justify-content:space-between;padding:4px 0;color:#6b4350"><span>Subtotal</span><span>₹${inv.subtotal.toLocaleString('en-IN')}</span></div>${inv.discount > 0 ? `<div style="display:flex;justify-content:space-between;padding:4px 0;color:#22543d"><span>Discount</span><span>−₹${inv.discount.toLocaleString('en-IN')}</span></div>` : ''}<div style="display:flex;justify-content:space-between;padding:4px 0;color:#6b4350"><span>Delivery</span><span>${inv.deliveryFee === 0 ? 'FREE' : '₹' + inv.deliveryFee}</span></div><div style="display:flex;justify-content:space-between;padding:10px 0 0;margin-top:6px;border-top:1.5px solid #450d20;font-size:16px;font-weight:700;color:#450d20"><span>Total</span><span>₹${inv.total.toLocaleString('en-IN')}</span></div></div><p style="margin-top:28px;border-top:1px solid #ece3dc;padding-top:14px;font-family:sans-serif;font-size:11px;color:#6b4350;text-align:center">Thank you for choosing SUNFLORA · Support: ${activeCity.supportEmail} (${activeCity.supportHours})</p></div></body></html>`;
+  };
+
+  const handlePrintInvoice = (inv: NonNullable<typeof activeInvoice>) => {
+    const html = buildInvoiceHtml(inv);
+    const win = window.open('', '_blank', 'width=820,height=920');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      window.setTimeout(() => win.print(), 250);
+    } else {
+      window.print();
+    }
+  };
+
+  const handleDownloadInvoice = (inv: NonNullable<typeof activeInvoice>) => {
+    const html = buildInvoiceHtml(inv);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `SUNFLORA-Invoice-${inv.invoiceNumber}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleOpenInvoice = async (orderId: string) => {
     setInvoiceLoadingId(orderId);
     const res = await sunfloraApi.getOrderInvoice(orderId);
@@ -285,10 +321,17 @@ export function OrderTrackerModal({
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => window.print()}
+                      onClick={() => handleDownloadInvoice(activeInvoice)}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#450D20] px-3 py-1 text-[10.5px] font-semibold text-white hover:bg-[#6E1734]"
+                    >
+                      <Download className="h-3 w-3" /> Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintInvoice(activeInvoice)}
                       className="inline-flex items-center gap-1 rounded-full border border-[#C89D7C]/45 px-3 py-1 text-[10.5px] font-semibold text-[#450D20] hover:bg-[#FBF6F3]"
                     >
-                      <Printer className="h-3 w-3" /> Print
+                      <Printer className="h-3 w-3" /> Print / PDF
                     </button>
                     <button
                       type="button"

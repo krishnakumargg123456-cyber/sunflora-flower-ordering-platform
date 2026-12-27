@@ -62,6 +62,7 @@ interface EditorialHomepageProps {
   onQuickAdd: (product: StoreProduct) => void;
   onOpenShowcase: () => void;
   onOpenAuth?: () => void;
+  onOpenCustomEvent?: () => void;
 }
 
 const COLLECTIONS: {
@@ -256,6 +257,7 @@ export function EditorialHomepage({
   onQuickAdd,
   onOpenShowcase,
   onOpenAuth,
+  onOpenCustomEvent,
 }: EditorialHomepageProps) {
   const storyRef = useRef<HTMLElement>(null);
   const { scrollYProgress: storyScroll } = useScroll({
@@ -932,6 +934,15 @@ export function EditorialHomepage({
               >
                 <span>Guide Me</span>
               </button>
+              {onOpenCustomEvent && (
+                <button
+                  type="button"
+                  onClick={onOpenCustomEvent}
+                  className="inline-flex h-12 items-center gap-2 whitespace-nowrap rounded-full border border-[#F6D68B]/55 bg-[#F6D68B]/12 px-6 text-[11px] font-semibold tracking-[0.14em] text-[#F6D68B] uppercase transition-colors hover:bg-[#F6D68B]/22"
+                >
+                  <span>Wedding &amp; Event Quote</span>
+                </button>
+              )}
             </div>
           </motion.div>
         </div>
@@ -1179,6 +1190,7 @@ export function EditorialHomepage({
         onOpenShowcase={onOpenShowcase}
         onOpenBag={onOpenBag}
         onOpenAuth={onOpenAuth}
+        onOpenCustomEvent={onOpenCustomEvent}
       />
     </main>
   );

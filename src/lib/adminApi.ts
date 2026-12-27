@@ -345,4 +345,51 @@ export const adminApi = {
 
   getNotifications: () => adminFetch<{ ok: boolean; notifications: Array<{ notificationId: string; title: string; message: string; type: string; read: boolean; createdAt: string }> }>('/admin/notifications'),
   markAllNotificationsRead: () => adminFetch<{ ok: boolean }>('/admin/notifications/read-all', { method: 'POST' }),
+
+  uploadImage: (payload: { dataUrl: string; filename?: string; folder?: string }) =>
+    adminFetch<{ ok: boolean; url: string; provider: 'cloudinary' | 'local'; fileId: string }>('/admin/upload', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  exportProductsCsvUrl: () => '/api/admin/products/export-csv',
+  bulkImportProductsCsv: (csvText: string) =>
+    adminFetch<{ ok: boolean; created: number; updated: number; skipped: number; errors: string[] }>(
+      '/admin/products/bulk-csv',
+      { method: 'POST', body: JSON.stringify({ csvText }) }
+    ),
+
+  getZones: () =>
+    adminFetch<{
+      ok: boolean;
+      city: string;
+      freeDeliveryAbove: number;
+      zones: Array<{
+        pincode: string;
+        areaLabel: string;
+        sameDay: boolean;
+        deliveryFee: number;
+        cutoff: string;
+        freeAbove: number;
+      }>;
+    }>('/admin/zones'),
+
+  updateZone: (pincode: string, payload: { sameDay?: boolean; deliveryFee?: number; cutoff?: string }) =>
+    adminFetch<{ ok: boolean; pincode: string; zone: { pincode: string; areaLabel: string; sameDay: boolean; deliveryFee: number; cutoff: string; freeAbove: number } }>(
+      `/admin/zones/${encodeURIComponent(pincode)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+
+  getIntegrationsStatus: () =>
+    adminFetch<{
+      ok: boolean;
+      integrations: {
+        database: { mode: string; dbName: string; atlasConfigured: boolean };
+        razorpay: { mode: 'live' | 'test' | 'unconfigured'; configured: boolean };
+        razorpayWebhook: { configured: boolean };
+        cloudinary: { configured: boolean; mode: 'cloudinary' | 'local-uploads' };
+        email: { configured: boolean; provider: 'resend' | 'in-app-only' };
+        clerkWebhook: { configured: boolean; mode: 'svix-verified' | 'manual-sync' };
+      };
+    }>('/admin/integrations-status'),
 };

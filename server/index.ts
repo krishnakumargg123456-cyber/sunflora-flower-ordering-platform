@@ -41,6 +41,7 @@ import {
   type SunfloraDatabase,
 } from './db.js';
 import { buildPaymentFromOrder } from './seedData.js';
+import { UPLOADS_DIR, verifySvixWebhook } from './integrations.js';
 
 function getEffectiveProducts(db: SunfloraDatabase) {
   const baseMap = new Map(STORE_PRODUCTS.map((p) => [p.id, p]));
@@ -294,12 +295,13 @@ function timingSafeHexEqual(a: string, b: string): boolean {
 
 app.use(
   express.json({
-    limit: '1mb',
+    limit: '8mb',
     verify: (req, _res, buf) => {
       (req as RawBodyRequest).rawBody = buf.toString('utf8');
     },
   })
 );
+app.use('/uploads', express.static(UPLOADS_DIR));
 
 // CORS for local development / separate frontend origin
 app.use((req, res, next) => {
@@ -309,7 +311,7 @@ app.use((req, res, next) => {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Razorpay-Signature, X-Admin-Token');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Razorpay-Signature, X-Admin-Token, svix-id, svix-timestamp, svix-signature');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
@@ -1867,13 +1869,126 @@ app.patch('/api/admin/zones/:pincode', requireAdminAccess, (req, res) => {
   const nextSameDay =
     typeof req.body?.sameDay === 'boolean'
       ? req.body.sameDay
-      : !(prev.sameDay ?? baseZone.sameDay);
+      : prev.sameDay ?? baseZone.sameDay;
+  const nextFee =
+    typeof req.body?.deliveryFee === 'number' && Number.isFinite(req.body.deliveryFee) && req.body.deliveryFee >= 0 && req.body.deliveryFee <= 5000
+      ? Math.round(req.body.deliveryFee)
+      : prev.deliveryFee;
+  const nextCutoff =
+    typeof req.body?.cutoff === 'string' && req.body.cutoff.trim().length > 0
+      ? req.body.cutoff.trim().slice(0, 40)
+      : prev.cutoff;
+
   db.zoneOverrides[pin] = {
     ...prev,
     sameDay: nextSameDay,
+    ...(nextFee !== undefined ? { deliveryFee: nextFee } : {}),
+    ...(nextCutoff !== undefined ? { cutoff: nextCutoff } : {}),
   };
   writeDb(db);
-  res.json({ ok: true, pincode: pin, sameDay: nextSameDay, cities: getEffectiveCities(db) });
+  res.json({
+    ok: true,
+    pincode: pin,
+    zone: {
+      pincode: pin,
+      areaLabel: baseZone.area,
+      sameDay: nextSameDay,
+      deliveryFee: nextFee ?? baseZone.deliveryFee,
+      cutoff: nextCutoff ?? baseZone.cutoff,
+      freeAbove: db.storeSettings.freeDeliveryAbove,
+    },
+    cities: getEffectiveCities(db),
+  });
+});
+
+// ── Clerk Webhook Sync (Svix HMAC-SHA256 verified when CLERK_WEBHOOK_SECRET is configured) ──
+app.post('/api/webhooks/clerk', (req: RawBodyRequest, res) => {
+  const secret = (process.env.CLERK_WEBHOOK_SECRET || '').trim();
+  if (!secret) {
+    res.status(503).json({
+      ok: false,
+      error: 'CLERK_WEBHOOK_SECRET is not configured. Set it in .env to enable automated Svix webhook sync.',
+    });
+    return;
+  }
+  const rawBody = req.rawBody ?? '';
+  const valid = verifySvixWebhook(
+    rawBody,
+    {
+      id: req.header('svix-id'),
+      timestamp: req.header('svix-timestamp'),
+      signature: req.header('svix-signature'),
+    },
+    secret
+  );
+  if (!valid) {
+    res.status(401).json({ ok: false, error: 'Invalid Clerk webhook signature.' });
+    return;
+  }
+
+  const event = req.body as {
+    type?: string;
+    data?: {
+      id?: string;
+      first_name?: string;
+      last_name?: string;
+      email_addresses?: Array<{ email_address?: string; id?: string }>;
+      primary_email_address_id?: string;
+      phone_numbers?: Array<{ phone_number?: string }>;
+      image_url?: string;
+    };
+  };
+  const db = readDb();
+  const userId = event.data?.id;
+  if (!userId) {
+    res.json({ ok: true, ignored: true });
+    return;
+  }
+
+  if (event.type === 'user.deleted') {
+    delete db.profiles[userId];
+    writeDb(db);
+    res.json({ ok: true, handled: 'user.deleted' });
+    return;
+  }
+
+  if (event.type === 'user.created' || event.type === 'user.updated') {
+    const primaryEmail =
+      event.data?.email_addresses?.find((e) => e.id === event.data?.primary_email_address_id)?.email_address ||
+      event.data?.email_addresses?.[0]?.email_address ||
+      '';
+    const fullName = [event.data?.first_name, event.data?.last_name].filter(Boolean).join(' ').trim();
+    const phone = event.data?.phone_numbers?.[0]?.phone_number || '';
+    const existing = db.profiles[userId];
+    db.profiles[userId] = {
+      userId,
+      clerkId: userId,
+      role: existing?.role ?? 'customer',
+      fullName: fullName || existing?.fullName || 'Customer',
+      email: primaryEmail || existing?.email || '',
+      phone: phone || existing?.phone || '',
+      city: existing?.city || 'mathura',
+      prefs: existing?.prefs ?? {
+        orderUpdates: true,
+        seasonalOffers: true,
+        giftReminders: true,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    if (event.type === 'user.created') {
+      recordNotification(db, {
+        type: 'announcement',
+        channel: 'in_app',
+        title: 'New customer registered',
+        message: `${db.profiles[userId].fullName} (${db.profiles[userId].email || 'Clerk user'}) joined SUNFLORA.`,
+      });
+    }
+    writeDb(db);
+    res.json({ ok: true, handled: event.type });
+    return;
+  }
+
+  res.json({ ok: true, ignored: true, type: event.type });
 });
 
 app.patch('/api/admin/announcement', requireAdminAccess, (req, res) => {

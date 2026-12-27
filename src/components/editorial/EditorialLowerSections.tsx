@@ -60,6 +60,7 @@ interface EditorialLowerSectionsProps {
   onOpenShowcase: () => void;
   onOpenBag: () => void;
   onOpenAuth?: () => void;
+  onOpenCustomEvent?: () => void;
 }
 
 export function EditorialLowerSections({
@@ -79,6 +80,7 @@ export function EditorialLowerSections({
   onOpenShowcase,
   onOpenBag,
   onOpenAuth,
+  onOpenCustomEvent,
 }: EditorialLowerSectionsProps) {
   const deliveryRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -930,6 +932,13 @@ export function EditorialLowerSections({
                     Make Your Own Bunch
                   </button>
                 </li>
+                {onOpenCustomEvent && (
+                  <li>
+                    <button type="button" onClick={onOpenCustomEvent} className="hover:text-[#F6D68B]">
+                      Weddings &amp; Custom Events
+                    </button>
+                  </li>
+                )}
                 <li>
                   <button type="button" onClick={onOpenGiftFinder} className="hover:text-[#F6D68B]">
                     Gift Finder Studio

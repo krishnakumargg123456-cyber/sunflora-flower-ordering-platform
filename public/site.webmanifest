@@ -1,0 +1,16 @@
+{
+  "name": "SUNFLORA — Flowers, Gifts & Happiness",
+  "short_name": "SUNFLORA",
+  "description": "Fresh morning-cut flowers, bespoke bouquets, hampers and same-day delivery in Mathura.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FBF6F3",
+  "theme_color": "#450D20",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

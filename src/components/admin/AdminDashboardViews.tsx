@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowUpRight,
   Copy,
+  Download,
   Edit3,
   Eye,
   History,
@@ -18,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { ImageUploadField } from './ImageUploadField';
 import {
   Area,
   AreaChart,
@@ -620,6 +622,10 @@ export function ProductsManagerView({
   const [historyOpen, setHistoryOpen] = useState<{ name: string; items: PriceHistoryDto[] } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminProductDto | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
+  const [csvText, setCsvText] = useState('');
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvResult, setCsvResult] = useState<{ created: number; updated: number; skipped: number; errors: string[] } | null>(null);
 
   useEffect(() => {
     if (autoOpenCreate) {
@@ -757,11 +763,14 @@ export function ProductsManagerView({
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => onToast('Use Add Product to add new flowers with live MongoDB sync.')}
+            onClick={() => {
+              setCsvResult(null);
+              setCsvOpen(true);
+            }}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E9EAE7] bg-white px-3.5 text-[12px] font-medium text-[#192238] hover:bg-[#F5F5F0]"
           >
-            <Upload className="h-3.5 w-3.5 text-[#858B98]" />
-            <span>CSV Ready</span>
+            <Upload className="h-3.5 w-3.5 text-[#243B73]" />
+            <span>Bulk CSV</span>
           </button>
           <button
             type="button"
@@ -1000,18 +1009,28 @@ export function ProductsManagerView({
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  <div>
-                    <label className="font-medium text-[#192238]">Main Image URL *</label>
-                    <input required value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} className="mt-1 h-9 w-full rounded-xl border border-[#E9EAE7] bg-white px-3" />
-                  </div>
-                  <div>
-                    <label className="font-medium text-[#192238]">Status</label>
-                    <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'published' | 'draft' | 'archived' })} className="mt-1 h-9 w-full rounded-xl border border-[#E9EAE7] bg-white px-3">
-                      <option value="published">Published (Live)</option>
-                      <option value="draft">Draft</option>
-                      <option value="archived">Archived</option>
-                    </select>
+                <div className="space-y-3.5">
+                  <ImageUploadField
+                    label="Main Product Image"
+                    required
+                    value={form.image}
+                    folder="sunflora-products"
+                    onChange={(url) => setForm({ ...form, image: url })}
+                    onToast={onToast}
+                  />
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div>
+                      <label className="font-medium text-[#192238]">Status</label>
+                      <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as 'published' | 'draft' | 'archived' })} className="mt-1 h-9 w-full rounded-xl border border-[#E9EAE7] bg-white px-3">
+                        <option value="published">Published (Live)</option>
+                        <option value="draft">Draft</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-medium text-[#192238]">Freshness Note</label>
+                      <input value={form.freshnessInfo} onChange={(e) => setForm({ ...form, freshnessInfo: e.target.value })} className="mt-1 h-9 w-full rounded-xl border border-[#E9EAE7] bg-white px-3" />
+                    </div>
                   </div>
                 </div>
 
@@ -1093,6 +1112,156 @@ export function ProductsManagerView({
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>{deleteBusy ? 'Deleting…' : 'Delete Product'}</span>
                 </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Bulk CSV Import / Export Modal */}
+      <AnimatePresence>
+        {csvOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#11182E]/55 p-4 backdrop-blur-xs"
+            onClick={() => !csvBusy && setCsvOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 14, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={{ duration: 0.22, ease: EASE }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#E9EAE7] bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between bg-[#11182E] px-6 py-4 text-white">
+                <div>
+                  <h3 className="text-[17px] font-semibold">Products Bulk CSV Import &amp; Export</h3>
+                  <p className="text-[11.5px] text-white/65">Create or update flowers, prices &amp; stock in one upload</p>
+                </div>
+                <button type="button" aria-label="Close CSV modal" onClick={() => setCsvOpen(false)} className="rounded-lg p-1.5 hover:bg-white/10">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4 p-6 text-[12.5px]">
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={adminApi.exportProductsCsvUrl()}
+                    download
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#243B73]/25 bg-[#EEF3FE] px-3.5 text-[11.5px] font-semibold text-[#243B73] hover:bg-[#dfe9fd]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Export Live CSV ({products.length})</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sample = [
+                        'id,name,category,menuSection,price,mrp,stockQty,lowStockThreshold,status,sameDayEligible,isSeasonal,isFeatured,image,description',
+                        ',Velvet Peach Rose Trio,Roses,roses-romance,449,549,25,5,published,true,false,false,/src/assets/images/velvet_rose_korean_1798126023498.jpg,Hand-tied peach garden roses wrapped in ivory linen.',
+                      ].join('\n');
+                      const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = 'sunflora-products-template.csv';
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E9EAE7] bg-[#F5F5F0] px-3.5 text-[11.5px] font-medium text-[#192238] hover:bg-[#eaeae3]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download Template</span>
+                  </button>
+                  <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#243B73] px-3.5 text-[11.5px] font-medium text-white hover:bg-[#1b2e5a]">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Choose .CSV File</span>
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const text = await file.text();
+                        setCsvText(text);
+                        setCsvResult(null);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div>
+                  <label className="text-[11.5px] font-medium text-[#858B98]">
+                    Paste or review CSV rows ({Math.max(0, csvText.trim().split(/\r?\n/).filter(Boolean).length - 1)} data rows detected)
+                  </label>
+                  <textarea
+                    rows={7}
+                    value={csvText}
+                    onChange={(e) => {
+                      setCsvText(e.target.value);
+                      setCsvResult(null);
+                    }}
+                    placeholder="id,name,category,menuSection,price,mrp,stockQty,status,description"
+                    className="mt-1.5 w-full rounded-xl border border-[#E9EAE7] bg-[#F5F5F0]/60 p-3 font-mono text-[11px] text-[#192238] focus:border-[#243B73] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                {csvResult && (
+                  <div className="rounded-xl border border-[#5C9D83]/35 bg-[#EDF6F2] p-3.5 text-[12px] text-[#1f513e]">
+                    <p className="font-semibold">
+                      Import complete — {csvResult.created} created, {csvResult.updated} updated, {csvResult.skipped} skipped.
+                    </p>
+                    {csvResult.errors.length > 0 && (
+                      <ul className="mt-1.5 list-disc pl-4 text-[11px] text-[#8C1D40]">
+                        {csvResult.errors.slice(0, 5).map((err) => (
+                          <li key={err}>{err}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2.5 border-t border-[#E9EAE7] pt-3">
+                  <button
+                    type="button"
+                    disabled={csvBusy}
+                    onClick={() => setCsvOpen(false)}
+                    className="rounded-xl border border-[#E9EAE7] px-4 py-2 text-[12px] font-medium text-[#858B98]"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    disabled={csvBusy || !csvText.trim()}
+                    onClick={async () => {
+                      setCsvBusy(true);
+                      const res = await adminApi.bulkImportProductsCsv(csvText);
+                      setCsvBusy(false);
+                      if (res.status === 401 || res.status === 503) return onUnauthorized();
+                      if (res.ok && res.data) {
+                        setCsvResult({
+                          created: res.data.created,
+                          updated: res.data.updated,
+                          skipped: res.data.skipped,
+                          errors: res.data.errors,
+                        });
+                        onToast(`CSV synced: ${res.data.created} added, ${res.data.updated} updated`);
+                        await onChanged();
+                      } else {
+                        onToast(res.error ?? 'CSV import failed');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#243B73] px-5 py-2 text-[12px] font-semibold text-white hover:bg-[#1b2e5a] disabled:opacity-55"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>{csvBusy ? 'Importing…' : 'Import & Sync Live'}</span>
+                  </button>
+                </div>
               </div>
             </motion.div>
           </motion.div>

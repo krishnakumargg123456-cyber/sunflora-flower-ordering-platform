@@ -1,7 +1,15 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
+import { CITY_REGISTRY } from '../src/data/cities.js';
 import { requirePrivateAdmin, type AdminRequest } from './adminAuth.js';
+import {
+  getIntegrationsStatus,
+  parseCsv,
+  sendStudioEmail,
+  toCsvCell,
+  uploadImageAsset,
+} from './integrations.js';
 import {
   readDb,
   writeDb,
@@ -355,10 +363,254 @@ export function registerAdminRoutes(app: Express): void {
     });
   });
 
-  // ── Full Product CRUD + Price History ──────────────────────────────
+  // ── Full Product CRUD + CSV Bulk Import/Export + Price History ─────
   app.get('/api/admin/products', requirePrivateAdmin, (_req: AdminRequest, res: Response) => {
     const db = readDb();
     res.json({ ok: true, total: db.products.length, products: db.products });
+  });
+
+  app.get('/api/admin/products/export-csv', requirePrivateAdmin, (_req: AdminRequest, res: Response) => {
+    const db = readDb();
+    const header = [
+      'id',
+      'name',
+      'category',
+      'menuSection',
+      'price',
+      'mrp',
+      'stockQty',
+      'lowStockThreshold',
+      'status',
+      'sameDayEligible',
+      'isSeasonal',
+      'isFeatured',
+      'image',
+      'description',
+    ].join(',');
+    const lines = db.products.map((p) => {
+      const inv = db.inventory[p.id];
+      return [
+        p.id,
+        p.name,
+        p.category,
+        p.menuSection,
+        p.price,
+        p.mrp ?? '',
+        inv?.stockQty ?? 20,
+        inv?.lowStockThreshold ?? 5,
+        p.status ?? 'published',
+        p.sameDayEligible ? 'true' : 'false',
+        p.isSeasonal ? 'true' : 'false',
+        p.isFeatured ? 'true' : 'false',
+        p.image,
+        p.description,
+      ]
+        .map(toCsvCell)
+        .join(',');
+    });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="sunflora-products-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send([header, ...lines].join('\n'));
+  });
+
+  app.post('/api/admin/products/bulk-csv', requirePrivateAdmin, (req: AdminRequest, res: Response) => {
+    const csvText = String(req.body?.csvText || '').trim();
+    if (!csvText) {
+      res.status(400).json({ ok: false, error: 'CSV content is empty.' });
+      return;
+    }
+    const rows = parseCsv(csvText);
+    if (rows.length < 2) {
+      res.status(400).json({ ok: false, error: 'CSV must include a header row and at least one product row.' });
+      return;
+    }
+    const headers = rows[0].map((h) => h.trim().toLowerCase());
+    const col = (r: string[], name: string) => {
+      const idx = headers.indexOf(name.toLowerCase());
+      return idx >= 0 ? (r[idx] ?? '').trim() : '';
+    };
+    const asBool = (v: string, fallback: boolean) => {
+      if (!v) return fallback;
+      return ['true', '1', 'yes', 'y'].includes(v.toLowerCase());
+    };
+
+    const db = readDb();
+    const now = new Date().toISOString();
+    let created = 0;
+    let updated = 0;
+    const errors: string[] = [];
+
+    for (let i = 1; i < rows.length; i += 1) {
+      const r = rows[i];
+      const name = col(r, 'name');
+      const priceNum = Number(col(r, 'price'));
+      if (!name || !Number.isFinite(priceNum) || priceNum <= 0) {
+        errors.push(`Row ${i + 1}: missing valid name or price`);
+        continue;
+      }
+      const rawId = col(r, 'id');
+      const slug = slugify(rawId || name) || `flower-${Date.now()}-${i}`;
+      const existingIdx = db.products.findIndex((p) => p.id === rawId || p.id === slug);
+      const mrpStr = col(r, 'mrp');
+      const mrpVal = mrpStr ? Number(mrpStr) : null;
+      const stockStr = col(r, 'stockQty');
+      const stockQty = stockStr ? Math.max(0, Math.round(Number(stockStr) || 0)) : undefined;
+      const lowStr = col(r, 'lowStockThreshold');
+      const lowThreshold = lowStr ? Math.max(0, Math.round(Number(lowStr) || 5)) : undefined;
+      const statusRaw = col(r, 'status').toLowerCase();
+      const status = (['published', 'draft', 'archived'].includes(statusRaw) ? statusRaw : 'published') as StoredProductDoc['status'];
+      const category = col(r, 'category') || 'Signature Bouquets';
+      const menuSection = col(r, 'menuSection') || 'signature-bouquets';
+      const image = col(r, 'image') || '/src/assets/images/velvet_rose_korean_1798126023498.jpg';
+      const description = col(r, 'description') || 'Hand-tied fresh flower arrangement from SUNFLORA Mathura.';
+
+      if (existingIdx >= 0) {
+        const prev = db.products[existingIdx];
+        if (prev.price !== priceNum) {
+          db.priceHistory = [
+            {
+              id: makeId('PRC'),
+              productId: prev.id,
+              productName: name,
+              oldPrice: prev.price,
+              newPrice: priceNum,
+              oldMrp: prev.mrp ?? null,
+              newMrp: Number.isFinite(mrpVal) ? mrpVal : prev.mrp ?? null,
+              reason: 'CSV bulk import',
+              adminEmail: req.adminSession?.email || 'owner',
+              changedAt: now,
+            },
+            ...db.priceHistory,
+          ].slice(0, 500);
+        }
+        db.products[existingIdx] = {
+          ...prev,
+          name,
+          flowerName: name,
+          category,
+          menuSection,
+          price: priceNum,
+          mrp: Number.isFinite(mrpVal) ? mrpVal : prev.mrp ?? null,
+          status,
+          available: status === 'published',
+          sameDayEligible: asBool(col(r, 'sameDayEligible'), prev.sameDayEligible),
+          isSeasonal: asBool(col(r, 'isSeasonal'), prev.isSeasonal),
+          isFeatured: asBool(col(r, 'isFeatured'), Boolean(prev.isFeatured)),
+          image,
+          description,
+          updatedAt: now,
+        };
+        if (stockQty !== undefined) {
+          const invPrev = db.inventory[prev.id];
+          db.inventory[prev.id] = {
+            productId: prev.id,
+            sku: invPrev?.sku ?? `SF-${prev.id.slice(0, 6).toUpperCase()}`,
+            name,
+            stockQty,
+            reservedQty: invPrev?.reservedQty ?? 0,
+            lowStockThreshold: lowThreshold ?? invPrev?.lowStockThreshold ?? 5,
+            inStock: stockQty > 0,
+            lastRestockedAt: stockQty > (invPrev?.stockQty ?? 0) ? now : (invPrev?.lastRestockedAt ?? now),
+            updatedAt: now,
+            history: [{ delta: stockQty - (invPrev?.stockQty ?? 0), reason: 'csv_import', at: now }, ...(invPrev?.history ?? [])].slice(0, 50),
+          };
+        }
+        delete db.catalogOverrides[prev.id];
+        updated += 1;
+      } else {
+        const newId = db.products.some((p) => p.id === slug) ? `${slug}-${Date.now().toString(36).slice(-3)}` : slug;
+        const doc: StoredProductDoc = {
+          id: newId,
+          slug: newId,
+          name,
+          flowerName: name,
+          category,
+          menuSection,
+          stemType: 'bouquet',
+          price: priceNum,
+          mrp: Number.isFinite(mrpVal) ? mrpVal : null,
+          image,
+          description,
+          occasions: ['Birthday', 'Just Because'],
+          tags: [category.toLowerCase(), 'mathura'],
+          rating: 4.9,
+          isSeasonal: asBool(col(r, 'isSeasonal'), false),
+          isFeatured: asBool(col(r, 'isFeatured'), false),
+          isCustom: true,
+          available: status === 'published',
+          sameDayEligible: asBool(col(r, 'sameDayEligible'), true),
+          status,
+          sourceLabel: 'Sunflora Studio Mathura',
+          updatedAt: now,
+        };
+        db.products.unshift(doc);
+        const qty = stockQty ?? 20;
+        db.inventory[newId] = {
+          productId: newId,
+          sku: `SF-${newId.slice(0, 6).toUpperCase()}`,
+          name,
+          stockQty: qty,
+          reservedQty: 0,
+          lowStockThreshold: lowThreshold ?? 5,
+          inStock: qty > 0,
+          lastRestockedAt: now,
+          updatedAt: now,
+          history: [{ delta: qty, reason: 'csv_import', at: now }],
+        };
+        created += 1;
+      }
+    }
+
+    logActivity(db, req, 'PRODUCTS_BULK_CSV', 'Products', 'bulk-csv', `CSV import: ${created} created, ${updated} updated, ${errors.length} skipped`);
+    writeDb(db);
+    res.json({ ok: true, created, updated, skipped: errors.length, errors: errors.slice(0, 20) });
+  });
+
+  // ── Media Upload (Cloudinary when configured, local public/uploads otherwise) ──
+  app.post('/api/admin/upload', requirePrivateAdmin, async (req: AdminRequest, res: Response) => {
+    const dataUrl = String(req.body?.dataUrl || '');
+    const filename = typeof req.body?.filename === 'string' ? req.body.filename : 'bloom.jpg';
+    const folder = typeof req.body?.folder === 'string' ? req.body.folder : 'sunflora';
+    const result = await uploadImageAsset({ dataUrl, filename, folder });
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    const db = readDb();
+    logActivity(db, req, 'MEDIA_UPLOADED', 'Media', result.fileId, `Uploaded image via ${result.provider}: ${result.url}`);
+    writeDb(db);
+    res.json({ ok: true, url: result.url, provider: result.provider, fileId: result.fileId });
+  });
+
+  // ── Delivery Zones & Integrations Status ───────────────────────────
+  app.get('/api/admin/zones', requirePrivateAdmin, (_req: AdminRequest, res: Response) => {
+    const db = readDb();
+    const baseCity = CITY_REGISTRY[0];
+    const zones = baseCity.deliveryZones.map((z) => {
+      const ov = db.zoneOverrides[z.pincode] ?? {};
+      return {
+        pincode: z.pincode,
+        areaLabel: z.area,
+        sameDay: ov.sameDay ?? z.sameDay,
+        deliveryFee: ov.deliveryFee ?? z.deliveryFee,
+        cutoff: ov.cutoff ?? z.cutoff,
+        freeAbove: db.storeSettings.freeDeliveryAbove,
+      };
+    });
+    res.json({ ok: true, city: baseCity.name, freeDeliveryAbove: db.storeSettings.freeDeliveryAbove, zones });
+  });
+
+  app.get('/api/admin/integrations-status', requirePrivateAdmin, (_req: AdminRequest, res: Response) => {
+    const rzpKey = (process.env.RAZORPAY_KEY_ID || '').trim();
+    const rzpSec = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+    const rzpMode: 'live' | 'test' | 'unconfigured' =
+      !(rzpKey && rzpSec && /^rzp_(test|live)_/.test(rzpKey))
+        ? 'unconfigured'
+        : rzpKey.startsWith('rzp_live_')
+          ? 'live'
+          : 'test';
+    const webhookSet = Boolean((process.env.RAZORPAY_WEBHOOK_SECRET || '').trim());
+    res.json({ ok: true, integrations: getIntegrationsStatus(rzpMode, webhookSet) });
   });
 
   app.post('/api/admin/products', requirePrivateAdmin, (req: AdminRequest, res: Response) => {
@@ -917,7 +1169,15 @@ export function registerAdminRoutes(app: Express): void {
     };
     logActivity(db, req, 'TICKET_UPDATED', 'Support', req.params.ticketId, `Updated ticket ${req.params.ticketId}`);
     writeDb(db);
-    res.json({ ok: true, ticket: db.contacts[idx] });
+    const ticket = db.contacts[idx];
+    if (reply && ticket.email) {
+      void sendStudioEmail({
+        to: ticket.email,
+        subject: `SUNFLORA Support Reply · ${ticket.ticketId}`,
+        text: `Namaste ${ticket.name},\n\n${reply}\n\nWarm regards,\nSUNFLORA Mathura (${db.storeSettings.supportEmail})`,
+      });
+    }
+    res.json({ ok: true, ticket });
   });
 
   // ── Custom Bouquet & Event Orders ──────────────────────────────────
@@ -991,6 +1251,13 @@ export function registerAdminRoutes(app: Express): void {
     };
     logActivity(db, req, 'CUSTOM_ORDER_UPDATED', 'Custom Orders', prev.id, `Status → ${nextStatus}${linkedOrderId ? ` (Order ${linkedOrderId})` : ''}`);
     writeDb(db);
+    if (prev.email && (nextStatus === 'quoted' || nextStatus === 'converted')) {
+      void sendStudioEmail({
+        to: prev.email,
+        subject: `SUNFLORA Bespoke ${prev.eventType} · ${nextStatus === 'converted' ? 'Confirmed' : 'Quote Ready'}`,
+        text: `Namaste ${prev.name},\n\nYour ${prev.eventType} enquiry (${prev.id}) status is now ${nextStatus.toUpperCase()}${quoteAmount ? ` with quote ₹${quoteAmount.toLocaleString('en-IN')}` : ''}${linkedOrderId ? `. Linked Order ID: ${linkedOrderId}` : ''}.\n\nWarm regards,\nSUNFLORA Mathura`,
+      });
+    }
     res.json({ ok: true, enquiry: db.customOrders[idx], linkedOrderId });
   });
 
