@@ -27,7 +27,13 @@ export function createGlTextureFromSource(
   height: number,
   repeat = false
 ): UploadedTexture {
-  const tex = gl.createTexture()!;
+  if (gl.isContextLost()) {
+    throw new Error('WebGL2 context lost before texture upload.');
+  }
+  const tex = gl.createTexture();
+  if (!tex) {
+    throw new Error('Failed to allocate WebGL2 texture.');
+  }
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);

@@ -22,6 +22,7 @@ import {
 
 export interface EngineCallbacks {
   onReady: () => void;
+  onError?: (reason: string) => void;
   onSlideSwap: (index: number) => void;
   onHeroTextStyle: (state: HeroTextState) => void;
   onFinaleTextStyle: (state: FinaleTextState) => void;
@@ -102,25 +103,66 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+export function isWebGL2Available(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (typeof WebGL2RenderingContext === 'undefined') return false;
+  return true;
+}
+
 function compileShader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
-  const sh = gl.createShader(type)!;
+  if (gl.isContextLost()) {
+    throw new Error('WebGL2 context was lost before shader compilation.');
+  }
+  const sh = gl.createShader(type);
+  if (!sh) {
+    throw new Error('Failed to create WebGL2 shader object.');
+  }
   gl.shaderSource(sh, src);
   gl.compileShader(sh);
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    throw new Error(`Shader compile error: ${gl.getShaderInfoLog(sh)}`);
+    const info = gl.getShaderInfoLog(sh)?.trim();
+    gl.deleteShader(sh);
+    const kind = type === gl.VERTEX_SHADER ? 'vertex' : 'fragment';
+    throw new Error(
+      `Shader compile error (${kind}): ${info || 'context lost or unsupported GPU driver'}`
+    );
   }
   return sh;
 }
 
 function createProgram(gl: WebGL2RenderingContext, vsSrc: string, fsSrc: string): WebGLProgram {
-  const p = gl.createProgram()!;
-  gl.attachShader(p, compileShader(gl, gl.VERTEX_SHADER, vsSrc));
-  gl.attachShader(p, compileShader(gl, gl.FRAGMENT_SHADER, fsSrc));
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-    throw new Error(`Program link error: ${gl.getProgramInfoLog(p)}`);
+  if (gl.isContextLost()) {
+    throw new Error('WebGL2 context was lost before program creation.');
   }
-  return p;
+  const p = gl.createProgram();
+  if (!p) {
+    throw new Error('Failed to create WebGL2 shader program.');
+  }
+  let vs: WebGLShader | null = null;
+  let fs: WebGLShader | null = null;
+  try {
+    vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+    fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(p)?.trim();
+      throw new Error(
+        `Program link error: ${info || 'context lost or unsupported GPU driver'}`
+      );
+    }
+    gl.detachShader(p, vs);
+    gl.detachShader(p, fs);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return p;
+  } catch (err) {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+    gl.deleteProgram(p);
+    throw err;
+  }
 }
 
 // --- GLSL Shaders ---
@@ -488,37 +530,42 @@ export class SunfloraWebGLEngine {
   private frameTimes: number[] = [];
 
   // GL programs & VAOs
-  private progBg: WebGLProgram;
-  private progShadow: WebGLProgram;
-  private progSprite: WebGLProgram;
-  private progRays: WebGLProgram;
-  private progPetal: WebGLProgram;
-  private progRibbon: WebGLProgram;
+  private progBg!: WebGLProgram;
+  private progShadow!: WebGLProgram;
+  private progSprite!: WebGLProgram;
+  private progRays!: WebGLProgram;
+  private progPetal!: WebGLProgram;
+  private progRibbon!: WebGLProgram;
 
-  private vaoQuad: WebGLVertexArrayObject;
-  private vaoEmpty: WebGLVertexArrayObject;
-  private vaoPetal: WebGLVertexArrayObject;
-  private petalInstanceBuf: WebGLBuffer;
+  private vaoQuad: WebGLVertexArrayObject | null = null;
+  private quadBuf: WebGLBuffer | null = null;
+  private vaoEmpty: WebGLVertexArrayObject | null = null;
+  private vaoPetal: WebGLVertexArrayObject | null = null;
+  private petalMeshBuf: WebGLBuffer | null = null;
+  private petalInstanceBuf: WebGLBuffer | null = null;
   private petalVertCount = 0;
   private maxPetalInstances = 160;
   private petalData = new Float32Array(160 * 16);
 
-  private vaoRibbon: WebGLVertexArrayObject;
-  private ribbonVbo: WebGLBuffer;
+  private vaoRibbon: WebGLVertexArrayObject | null = null;
+  private ribbonVbo: WebGLBuffer | null = null;
   private ribbonData = new Float32Array((RIBBON_SEGS + 1) * 2 * 6);
 
-  // Intro offscreen FBO (70% res)
-  private introFbo: WebGLFramebuffer;
-  private introTex: WebGLTexture;
+  // Intro offscreen FBO (full res)
+  private introFbo: WebGLFramebuffer | null = null;
+  private introTex: WebGLTexture | null = null;
   private introW = 0;
   private introH = 0;
 
   // Textures
   private bouquetTex: UploadedTexture[] = [];
   private wordTex: UploadedTexture[] = [];
-  private smallPetalsTex!: UploadedTexture;
-  private bigPetalsTex!: UploadedTexture;
-  private knitTex!: UploadedTexture;
+  private smallPetalsTex: UploadedTexture | null = null;
+  private bigPetalsTex: UploadedTexture | null = null;
+  private knitTex: UploadedTexture | null = null;
+
+  private contextLostHandler: ((e: Event) => void) | null = null;
+  private contextRestoredHandler: (() => void) | null = null;
 
   // Random seeds
   private restingJitter: { dx: number; dy: number; phase: number; tilt: number }[][] = [];
@@ -562,16 +609,40 @@ export class SunfloraWebGLEngine {
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (this.reducedMotion) this.introActive = false;
 
-    const gl = canvas.getContext('webgl2', {
-      alpha: false,
-      antialias: false,
-      powerPreference: 'high-performance',
-      premultipliedAlpha: true,
-    });
-    if (!gl) {
-      throw new Error('WebGL2 is required for this experience.');
+    if (!isWebGL2Available()) {
+      throw new Error('WebGL2 is unavailable in this browser.');
+    }
+
+    let gl: WebGL2RenderingContext | null = null;
+    try {
+      gl = canvas.getContext('webgl2', {
+        alpha: false,
+        antialias: false,
+        powerPreference: 'default',
+        premultipliedAlpha: true,
+        failIfMajorPerformanceCaveat: false,
+      });
+    } catch {
+      gl = null;
+    }
+    if (!gl || gl.isContextLost()) {
+      throw new Error('WebGL2 context could not be initialized.');
     }
     this.gl = gl;
+
+    this.contextLostHandler = (e: Event) => {
+      e.preventDefault();
+      this.ready = false;
+      cancelAnimationFrame(this.rafId);
+      this.cb.onError?.('WebGL2 context lost.');
+    };
+    this.contextRestoredHandler = () => {
+      if (!this.disposed) {
+        this.cb.onError?.('WebGL2 context was reset.');
+      }
+    };
+    canvas.addEventListener('webglcontextlost', this.contextLostHandler, false);
+    canvas.addEventListener('webglcontextrestored', this.contextRestoredHandler, false);
 
     // Seed deterministic jitter
     const rng = seededRandom(20261223);
@@ -611,94 +682,108 @@ export class SunfloraWebGLEngine {
       });
     }
 
-    // Compile programs
-    this.progBg = createProgram(gl, FULLSCREEN_VS, BG_FS);
-    this.progShadow = createProgram(gl, SHADOW_VS, SHADOW_FS);
-    this.progSprite = createProgram(gl, SPRITE_VS, SPRITE_FS);
-    this.progRays = createProgram(gl, FULLSCREEN_VS, RAYS_FS);
-    this.progPetal = createProgram(gl, PETAL_VS, PETAL_FS);
-    this.progRibbon = createProgram(gl, RIBBON_VS, RIBBON_FS);
+    try {
+      // Compile programs
+      this.progBg = createProgram(gl, FULLSCREEN_VS, BG_FS);
+      this.progShadow = createProgram(gl, SHADOW_VS, SHADOW_FS);
+      this.progSprite = createProgram(gl, SPRITE_VS, SPRITE_FS);
+      this.progRays = createProgram(gl, FULLSCREEN_VS, RAYS_FS);
+      this.progPetal = createProgram(gl, PETAL_VS, PETAL_FS);
+      this.progRibbon = createProgram(gl, RIBBON_VS, RIBBON_FS);
 
-    this.vaoEmpty = gl.createVertexArray()!;
+      this.vaoEmpty = gl.createVertexArray();
 
-    // Unit quad 0..1 (also used -1..1 for shadows by remapping in shader or separate VBO)
-    this.vaoQuad = gl.createVertexArray()!;
-    gl.bindVertexArray(this.vaoQuad);
-    const qbuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, qbuf);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]),
-      gl.STATIC_DRAW
-    );
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
-    // Shadow quad (-1..1) uses same geometry if needed, so let's keep a dedicated shadow VAO or scale
-    // Wait: we use SPRITE_VS for 0..1 and SHADOW_VS for -1..1. Let's make shadow buffer below.
-    gl.bindVertexArray(null);
-
-    // Build silky 12x12 curved bent petal mesh
-    this.vaoPetal = gl.createVertexArray()!;
-    gl.bindVertexArray(this.vaoPetal);
-    const gridN = 12;
-    const verts: number[] = [];
-    for (let y = 0; y < gridN; y++) {
-      for (let x = 0; x < gridN; x++) {
-        const u0 = x / gridN;
-        const v0 = y / gridN;
-        const u1 = (x + 1) / gridN;
-        const v1 = (y + 1) / gridN;
-        verts.push(u0, v0, u1, v0, u0, v1, u0, v1, u1, v0, u1, v1);
+      // Unit quad 0..1
+      this.vaoQuad = gl.createVertexArray();
+      gl.bindVertexArray(this.vaoQuad);
+      this.quadBuf = gl.createBuffer();
+      if (!this.vaoEmpty || !this.vaoQuad || !this.quadBuf) {
+        throw new Error('Failed to allocate base WebGL2 geometry.');
       }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+
+      // Build silky 12x12 curved bent petal mesh
+      this.vaoPetal = gl.createVertexArray();
+      gl.bindVertexArray(this.vaoPetal);
+      const gridN = 12;
+      const verts: number[] = [];
+      for (let y = 0; y < gridN; y++) {
+        for (let x = 0; x < gridN; x++) {
+          const u0 = x / gridN;
+          const v0 = y / gridN;
+          const u1 = (x + 1) / gridN;
+          const v1 = (y + 1) / gridN;
+          verts.push(u0, v0, u1, v0, u0, v1, u0, v1, u1, v0, u1, v1);
+        }
+      }
+      this.petalVertCount = verts.length / 2;
+      this.petalMeshBuf = gl.createBuffer();
+      this.petalInstanceBuf = gl.createBuffer();
+      if (!this.vaoPetal || !this.petalMeshBuf || !this.petalInstanceBuf) {
+        throw new Error('Failed to allocate WebGL2 petal buffers.');
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.petalMeshBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.petalInstanceBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, this.petalData.byteLength, gl.DYNAMIC_DRAW);
+      const stride = 16 * 4;
+      for (let a = 0; a < 4; a++) {
+        gl.enableVertexAttribArray(1 + a);
+        gl.vertexAttribPointer(1 + a, 4, gl.FLOAT, false, stride, a * 16);
+        gl.vertexAttribDivisor(1 + a, 1);
+      }
+      gl.bindVertexArray(null);
+
+      // Ribbon VAO
+      this.vaoRibbon = gl.createVertexArray();
+      this.ribbonVbo = gl.createBuffer();
+      if (!this.vaoRibbon || !this.ribbonVbo) {
+        throw new Error('Failed to allocate WebGL2 ribbon buffers.');
+      }
+      gl.bindVertexArray(this.vaoRibbon);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ribbonVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.ribbonData.byteLength, gl.DYNAMIC_DRAW);
+      const rStride = 6 * 4;
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, rStride, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, rStride, 8);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 1, gl.FLOAT, false, rStride, 16);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, rStride, 20);
+      gl.bindVertexArray(null);
+
+      // Intro FBO
+      this.introFbo = gl.createFramebuffer();
+      this.introTex = gl.createTexture();
+      if (!this.introFbo || !this.introTex) {
+        throw new Error('Failed to allocate WebGL2 intro framebuffer.');
+      }
+      gl.bindTexture(gl.TEXTURE_2D, this.introTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      // Fill canvas warm cream immediately
+      gl.clearColor(COLOR_PAGE_BG_RGB[0], COLOR_PAGE_BG_RGB[1], COLOR_PAGE_BG_RGB[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    } catch (err) {
+      this.dispose();
+      throw err;
     }
-    this.petalVertCount = verts.length / 2;
-    const pMeshBuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, pMeshBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
-    this.petalInstanceBuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.petalInstanceBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.petalData.byteLength, gl.DYNAMIC_DRAW);
-    const stride = 16 * 4;
-    for (let a = 0; a < 4; a++) {
-      gl.enableVertexAttribArray(1 + a);
-      gl.vertexAttribPointer(1 + a, 4, gl.FLOAT, false, stride, a * 16);
-      gl.vertexAttribDivisor(1 + a, 1);
-    }
-    gl.bindVertexArray(null);
-
-    // Ribbon VAO
-    this.vaoRibbon = gl.createVertexArray()!;
-    gl.bindVertexArray(this.vaoRibbon);
-    this.ribbonVbo = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.ribbonVbo);
-    gl.bufferData(gl.ARRAY_BUFFER, this.ribbonData.byteLength, gl.DYNAMIC_DRAW);
-    const rStride = 6 * 4;
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, rStride, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, rStride, 8);
-    gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, rStride, 16);
-    gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, rStride, 20);
-    gl.bindVertexArray(null);
-
-    // Intro FBO
-    this.introFbo = gl.createFramebuffer()!;
-    this.introTex = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.introTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-    // Fill canvas warm cream immediately
-    gl.clearColor(COLOR_PAGE_BG_RGB[0], COLOR_PAGE_BG_RGB[1], COLOR_PAGE_BG_RGB[2], 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
   public async init(): Promise<void> {
@@ -762,7 +847,7 @@ export class SunfloraWebGLEngine {
     // Resize intro framebuffer at full 100% HD resolution for tack-sharp blooming rose
     const iw = pw;
     const ih = ph;
-    if (this.introW !== iw || this.introH !== ih) {
+    if ((this.introW !== iw || this.introH !== ih) && this.introTex && this.introFbo && !this.gl.isContextLost()) {
       this.introW = iw;
       this.introH = ih;
       const gl = this.gl;
@@ -863,8 +948,78 @@ export class SunfloraWebGLEngine {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
+    this.ready = false;
     cancelAnimationFrame(this.rafId);
+
+    if (this.contextLostHandler) {
+      this.canvas.removeEventListener('webglcontextlost', this.contextLostHandler, false);
+      this.contextLostHandler = null;
+    }
+    if (this.contextRestoredHandler) {
+      this.canvas.removeEventListener('webglcontextrestored', this.contextRestoredHandler, false);
+      this.contextRestoredHandler = null;
+    }
+
+    const gl = this.gl;
+    if (gl && !gl.isContextLost()) {
+      for (const tex of this.bouquetTex) gl.deleteTexture(tex.tex);
+      for (const tex of this.wordTex) gl.deleteTexture(tex.tex);
+      if (this.smallPetalsTex) gl.deleteTexture(this.smallPetalsTex.tex);
+      if (this.bigPetalsTex) gl.deleteTexture(this.bigPetalsTex.tex);
+      if (this.knitTex) gl.deleteTexture(this.knitTex.tex);
+      if (this.introTex) gl.deleteTexture(this.introTex);
+      if (this.introFbo) gl.deleteFramebuffer(this.introFbo);
+
+      if (this.quadBuf) gl.deleteBuffer(this.quadBuf);
+      if (this.petalMeshBuf) gl.deleteBuffer(this.petalMeshBuf);
+      if (this.petalInstanceBuf) gl.deleteBuffer(this.petalInstanceBuf);
+      if (this.ribbonVbo) gl.deleteBuffer(this.ribbonVbo);
+      if (this.shadowBuf) gl.deleteBuffer(this.shadowBuf);
+
+      if (this.vaoQuad) gl.deleteVertexArray(this.vaoQuad);
+      if (this.vaoEmpty) gl.deleteVertexArray(this.vaoEmpty);
+      if (this.vaoPetal) gl.deleteVertexArray(this.vaoPetal);
+      if (this.vaoRibbon) gl.deleteVertexArray(this.vaoRibbon);
+      if (this.shadowVao) gl.deleteVertexArray(this.shadowVao);
+
+      if (this.progBg) gl.deleteProgram(this.progBg);
+      if (this.progShadow) gl.deleteProgram(this.progShadow);
+      if (this.progSprite) gl.deleteProgram(this.progSprite);
+      if (this.progRays) gl.deleteProgram(this.progRays);
+      if (this.progPetal) gl.deleteProgram(this.progPetal);
+      if (this.progRibbon) gl.deleteProgram(this.progRibbon);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
+
+    this.bouquetTex = [];
+    this.wordTex = [];
+    this.smallPetalsTex = null;
+    this.bigPetalsTex = null;
+    this.knitTex = null;
+    this.introTex = null;
+    this.introFbo = null;
+    this.quadBuf = null;
+    this.petalMeshBuf = null;
+    this.petalInstanceBuf = null;
+    this.ribbonVbo = null;
+    this.shadowBuf = null;
+    this.vaoQuad = null;
+    this.vaoEmpty = null;
+    this.vaoPetal = null;
+    this.vaoRibbon = null;
+    this.shadowVao = null;
+    this.progBg = null!;
+    this.progShadow = null!;
+    this.progSprite = null!;
+    this.progRays = null!;
+    this.progPetal = null!;
+    this.progRibbon = null!;
   }
 
   private tick = (now: number): void => {
@@ -993,6 +1148,8 @@ export class SunfloraWebGLEngine {
 
   private renderFrame(_dt: number): void {
     const gl = this.gl;
+    if (this.disposed || gl.isContextLost()) return;
+    if (!this.vaoEmpty || !this.vaoQuad || !this.progBg || !this.progSprite) return;
     const pw = this.canvas.width;
     const ph = this.canvas.height;
     gl.viewport(0, 0, pw, ph);
@@ -1021,8 +1178,8 @@ export class SunfloraWebGLEngine {
       this.drawFinaleScene(this.height - heroOffset, q);
     }
 
-    // Intro bloom rose drawn to 70% FBO and faded over Slide 1
-    if (this.introActive && this.introElapsed < 2.26) {
+    // Intro bloom rose drawn to FBO and faded over Slide 1
+    if (this.introActive && this.introElapsed < 2.26 && this.introFbo && this.introTex) {
       const fadeOut = 1 - smooth(range01(this.introElapsed, 1.5, 2.25));
       if (fadeOut > 0.002) {
         this.drawIntroToFbo(this.introElapsed);
@@ -1635,6 +1792,7 @@ export class SunfloraWebGLEngine {
   }
 
   private shadowVao: WebGLVertexArrayObject | null = null;
+  private shadowBuf: WebGLBuffer | null = null;
   private getShadowVao(): WebGLVertexArrayObject {
     if (this.shadowVao) return this.shadowVao;
     const gl = this.gl;
@@ -1649,6 +1807,7 @@ export class SunfloraWebGLEngine {
     );
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.shadowBuf = buf;
     this.shadowVao = vao;
     return vao;
   }
@@ -1687,6 +1846,8 @@ export class SunfloraWebGLEngine {
 
   private drawPetalsBatch(instances: PetalInstance[], useBigSheet: boolean): void {
     if (instances.length === 0) return;
+    const texObj = useBigSheet ? this.bigPetalsTex : this.smallPetalsTex;
+    if (!texObj || !this.progPetal || !this.vaoPetal || !this.petalInstanceBuf) return;
     const gl = this.gl;
     const count = Math.min(this.maxPetalInstances, instances.length);
     const cols = useBigSheet ? 2 : 4;
@@ -1719,10 +1880,7 @@ export class SunfloraWebGLEngine {
 
     gl.useProgram(this.progPetal);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(
-      gl.TEXTURE_2D,
-      useBigSheet ? this.bigPetalsTex.tex : this.smallPetalsTex.tex
-    );
+    gl.bindTexture(gl.TEXTURE_2D, texObj.tex);
     gl.uniform1i(gl.getUniformLocation(this.progPetal, 'uTex'), 0);
     gl.uniform2f(gl.getUniformLocation(this.progPetal, 'uRes'), this.width, this.height);
 
@@ -1801,6 +1959,7 @@ export class SunfloraWebGLEngine {
     }
 
     const gl = this.gl;
+    if (!this.ribbonVbo) return;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ribbonVbo);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ribbonData);
   }
@@ -1814,7 +1973,7 @@ export class SunfloraWebGLEngine {
     const fadeIn = smooth(range01(t, 0.34, 0.44));
     const fadeOut = 1 - smooth(range01(t, 1.56, 1.7));
     const alpha = fadeIn * fadeOut;
-    if (alpha <= 0.01) return;
+    if (alpha <= 0.01 || !this.knitTex || !this.progRibbon || !this.vaoRibbon || !this.ribbonVbo) return;
 
     // Smooth crossfade visibility mask across front/behind depth seam
     const copy = new Float32Array(this.ribbonData);

@@ -1,9 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { getSellerById, resolveDeliveryLabel } from '../../data/cities';
-import { SunfloraWebGLEngine } from '../../webgl/engine';
+import { isWebGL2Available, SunfloraWebGLEngine } from '../../webgl/engine';
 import { SLIDES } from '../../webgl/slides';
 import type { CityConfig, MenuSectionId, PinZoneInfo, StoreProduct } from '../../data/storeData';
+
+const FALLBACK_PETAL_COLORS: Record<string, [string, string, string]> = {
+  rose: ['#dc5679', '#a6264b', '#f4aec3'],
+  tulip: ['#e46b99', '#ad3563', '#ffd1e1'],
+  daisy: ['#ffffff', '#f5ecdd', '#f2d38a'],
+  lavender: ['#b99be6', '#7a59b0', '#e9dfff'],
+  sunflower: ['#ffdf6e', '#e59d14', '#f8c83c'],
+  bluebell: ['#92aee8', '#4668ba', '#dce6fb'],
+};
+
+const FALLBACK_DRIFTING_PETALS = [
+  { left: '6%', w: 22, h: 30, dur: '14s', delay: '-2s', op: 0.72, variant: 'a' as const },
+  { left: '15%', w: 16, h: 24, dur: '17s', delay: '-8s', op: 0.56, variant: 'b' as const },
+  { left: '26%', w: 20, h: 28, dur: '15s', delay: '-5s', op: 0.62, variant: 'a' as const },
+  { left: '38%', w: 14, h: 21, dur: '19s', delay: '-11s', op: 0.48, variant: 'b' as const },
+  { left: '49%', w: 24, h: 32, dur: '16s', delay: '-3s', op: 0.66, variant: 'a' as const },
+  { left: '60%', w: 18, h: 25, dur: '13s', delay: '-7s', op: 0.6, variant: 'b' as const },
+  { left: '72%', w: 26, h: 34, dur: '18s', delay: '-1s', op: 0.7, variant: 'a' as const },
+  { left: '83%', w: 17, h: 24, dur: '15s', delay: '-10s', op: 0.58, variant: 'b' as const },
+  { left: '92%', w: 21, h: 29, dur: '16.5s', delay: '-6s', op: 0.64, variant: 'a' as const },
+  { left: '32%', w: 19, h: 26, dur: '20s', delay: '-14s', op: 0.45, variant: 'b' as const },
+  { left: '66%', w: 15, h: 22, dur: '14.5s', delay: '-9s', op: 0.54, variant: 'a' as const },
+  { left: '88%', w: 23, h: 30, dur: '17.5s', delay: '-13s', op: 0.62, variant: 'b' as const },
+];
+
+const FALLBACK_RESTING_PETALS = [
+  { left: '12%', top: '26%', w: 40, h: 52, rot: '-24deg', dur: '7s', delay: '0s', op: 0.42 },
+  { left: '28%', top: '54%', w: 34, h: 44, rot: '18deg', dur: '8.2s', delay: '-2s', op: 0.36 },
+  { left: '82%', top: '50%', w: 44, h: 56, rot: '32deg', dur: '7.6s', delay: '-1s', op: 0.45 },
+  { left: '70%', top: '80%', w: 36, h: 46, rot: '-38deg', dur: '9s', delay: '-3s', op: 0.38 },
+  { left: '91%', top: '72%', w: 28, h: 38, rot: '12deg', dur: '6.8s', delay: '-4s', op: 0.4 },
+];
 
 const SLIDE_TO_SECTION: Record<string, MenuSectionId> = {
   rose: 'roses-romance',
@@ -71,100 +103,213 @@ export function WebGLHeroStage({
 
   const [slideIdx, setSlideIdx] = useState(0); // Default Heirloom Roses for Rose & White theme
   const slideIdxRef = useRef(0);
+  const onOpenMenuRef = useRef(onOpenMenu);
   const [viewportInfo, setViewportInfo] = useState({ upright: false, w: 1440 });
+  const [webglFallback, setWebglFallback] = useState<boolean>(() => !isWebGL2Available());
 
   useEffect(() => {
     slideIdxRef.current = slideIdx;
   }, [slideIdx]);
 
   useEffect(() => {
+    onOpenMenuRef.current = onOpenMenu;
+  }, [onOpenMenu]);
+
+  useEffect(() => {
     const stage = stageRef.current;
-    const canvas = canvasRef.current;
-    if (!stage || !canvas) return;
+    if (!stage) return;
 
     const updateViewportFlags = () => {
       const w = stage.clientWidth || window.innerWidth;
       const h = stage.clientHeight || window.innerHeight;
-      setViewportInfo({ upright: w / Math.max(1, h) < 0.9, w });
+      const upright = w / Math.max(1, h) < 0.9;
+      const u = upright ? Math.min(w / 390, h / 844) : Math.min(w / 1440, h / 900);
+      document.documentElement.style.setProperty('--u', `${u}px`);
+      setViewportInfo({ upright, w });
     };
     updateViewportFlags();
 
-    const engine = new SunfloraWebGLEngine(
-      canvas,
-      {
-        onReady: () => {
-          // Engine starts directly on 01 Heirloom Roses
-        },
-        onSlideSwap: (idx) => {
-          setSlideIdx(idx);
-        },
-        onIntroLogoStyle: (opacity, visible) => {
-          const el = introLogoRef.current;
-          if (!el) return;
-          el.style.display = visible ? 'block' : 'none';
-          el.style.opacity = String(opacity);
-        },
-        onHeroTextStyle: (st) => {
-          const layer = heroLayerRef.current;
-          if (layer) {
-            layer.style.opacity = String(st.layerOpacity);
-            layer.style.color = st.textColorHex;
-          }
-          if (tabBarRef.current) tabBarRef.current.style.opacity = String(st.labelOpacity);
-          if (labelRef.current) labelRef.current.style.opacity = String(st.labelOpacity);
-          if (copyRef.current) copyRef.current.style.opacity = String(st.copyOpacity);
-          if (linkRef.current) linkRef.current.style.opacity = String(st.linkOpacity);
-          if (compRef.current) compRef.current.style.opacity = String(st.compOpacity);
-          for (let i = 0; i < 3; i++) {
-            const lineEl = lineRefs.current[i];
-            if (lineEl) {
-              lineEl.style.transform = `translate3d(0, ${st.lineOffsetsPct[i]}%, 0)`;
-            }
-          }
-        },
-        onFinaleTextStyle: (st) => {
-          if (finaleH1Ref.current) {
-            finaleH1Ref.current.style.opacity = String(st.h1Opacity);
-            finaleH1Ref.current.style.transform = `translate3d(0, ${st.h1Y}px, 0)`;
-          }
-          if (finaleH2Ref.current) {
-            finaleH2Ref.current.style.opacity = String(st.h2Opacity);
-            finaleH2Ref.current.style.transform = `translate3d(0, ${st.h2Y}px, 0)`;
-          }
-        },
-        onScrollOffsets: (heroY, finaleY) => {
-          if (heroLayerRef.current) {
-            heroLayerRef.current.style.transform = `translate3d(0, ${heroY}px, 0)`;
-          }
-          if (finaleLayerRef.current) {
-            finaleLayerRef.current.style.transform = `translate3d(0, ${finaleY}px, 0)`;
-          }
-        },
-      },
-      0
-    );
-    engineRef.current = engine;
+    const stepFallbackSlide = (dir: 1 | -1) => {
+      setSlideIdx((prev) => (prev + dir + SLIDES.length) % SLIDES.length);
+    };
 
+    // Fallback mode: skip WebGL2 completely while keeping full carousel/swipe/keyboard UX
+    if (webglFallback) {
+      if (introLogoRef.current) introLogoRef.current.style.display = 'none';
+      if (heroLayerRef.current) {
+        heroLayerRef.current.style.opacity = '1';
+        heroLayerRef.current.style.transform = 'translate3d(0, 0, 0)';
+        heroLayerRef.current.style.color = '#4E0F24';
+      }
+      if (tabBarRef.current) tabBarRef.current.style.opacity = '1';
+      if (labelRef.current) labelRef.current.style.opacity = '1';
+      if (copyRef.current) copyRef.current.style.opacity = '1';
+      if (linkRef.current) linkRef.current.style.opacity = '1';
+      if (compRef.current) compRef.current.style.opacity = '1';
+      for (const el of lineRefs.current) {
+        if (el) el.style.transform = 'translate3d(0, 0%, 0)';
+      }
+
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const { width, height } = entry.contentRect;
+          const upright = width / Math.max(1, height) < 0.9;
+          const u = upright ? Math.min(width / 390, height / 844) : Math.min(width / 1440, height / 900);
+          document.documentElement.style.setProperty('--u', `${u}px`);
+          setViewportInfo({ upright, w: width });
+        }
+      });
+      ro.observe(stage);
+
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (window.scrollY > stage.clientHeight * 0.6) return;
+        if (document.body.style.overflow === 'hidden') return;
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          stepFallbackSlide(1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          stepFallbackSlide(-1);
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+
+      let startX = 0;
+      let startY = 0;
+      let pointerActive = false;
+      const onPointerDown = (e: PointerEvent) => {
+        if ((e.target as HTMLElement)?.closest('button, a')) return;
+        pointerActive = true;
+        startX = e.clientX;
+        startY = e.clientY;
+      };
+      const onPointerUp = (e: PointerEvent) => {
+        if (!pointerActive) return;
+        pointerActive = false;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          stepFallbackSlide(dx < 0 ? 1 : -1);
+        }
+      };
+      const onPointerCancel = () => {
+        pointerActive = false;
+      };
+      stage.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
+
+      return () => {
+        ro.disconnect();
+        window.removeEventListener('keydown', onKeyDown);
+        stage.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerCancel);
+      };
+    }
+
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      setWebglFallback(true);
+      return;
+    }
+
+    let cancelled = false;
+    let engine: SunfloraWebGLEngine | null = null;
+    const activateFallback = (reason: unknown) => {
+      if (cancelled) return;
+      console.warn('[SUNFLORA] WebGL2 unavailable, activating CSS floral fallback:', reason);
+      engine?.dispose();
+      engine = null;
+      engineRef.current = null;
+      setWebglFallback(true);
+    };
+
+    try {
+      engine = new SunfloraWebGLEngine(
+        canvas,
+        {
+          onReady: () => {
+            // Engine starts directly on 01 Heirloom Roses
+          },
+          onError: (reason) => {
+            activateFallback(reason);
+          },
+          onSlideSwap: (idx) => {
+            setSlideIdx(idx);
+          },
+          onIntroLogoStyle: (opacity, visible) => {
+            const el = introLogoRef.current;
+            if (!el) return;
+            el.style.display = visible ? 'block' : 'none';
+            el.style.opacity = String(opacity);
+          },
+          onHeroTextStyle: (st) => {
+            const layer = heroLayerRef.current;
+            if (layer) {
+              layer.style.opacity = String(st.layerOpacity);
+              layer.style.color = st.textColorHex;
+            }
+            if (tabBarRef.current) tabBarRef.current.style.opacity = String(st.labelOpacity);
+            if (labelRef.current) labelRef.current.style.opacity = String(st.labelOpacity);
+            if (copyRef.current) copyRef.current.style.opacity = String(st.copyOpacity);
+            if (linkRef.current) linkRef.current.style.opacity = String(st.linkOpacity);
+            if (compRef.current) compRef.current.style.opacity = String(st.compOpacity);
+            for (let i = 0; i < 3; i++) {
+              const lineEl = lineRefs.current[i];
+              if (lineEl) {
+                lineEl.style.transform = `translate3d(0, ${st.lineOffsetsPct[i]}%, 0)`;
+              }
+            }
+          },
+          onFinaleTextStyle: (st) => {
+            if (finaleH1Ref.current) {
+              finaleH1Ref.current.style.opacity = String(st.h1Opacity);
+              finaleH1Ref.current.style.transform = `translate3d(0, ${st.h1Y}px, 0)`;
+            }
+            if (finaleH2Ref.current) {
+              finaleH2Ref.current.style.opacity = String(st.h2Opacity);
+              finaleH2Ref.current.style.transform = `translate3d(0, ${st.h2Y}px, 0)`;
+            }
+          },
+          onScrollOffsets: (heroY, finaleY) => {
+            if (heroLayerRef.current) {
+              heroLayerRef.current.style.transform = `translate3d(0, ${heroY}px, 0)`;
+            }
+            if (finaleLayerRef.current) {
+              finaleLayerRef.current.style.transform = `translate3d(0, ${finaleY}px, 0)`;
+            }
+          },
+        },
+        slideIdxRef.current
+      );
+      engineRef.current = engine;
+    } catch (err) {
+      activateFallback(err);
+      return;
+    }
+
+    const activeEngine = engine;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
-        engine.resize(width, height);
+        activeEngine.resize(width, height);
         setViewportInfo({ upright: width / Math.max(1, height) < 0.9, w: width });
       }
     });
     ro.observe(stage);
 
-    const onScroll = () => engine.setScroll(window.scrollY);
-    const onCancelGlide = () => engine.cancelGlide();
+    const onScroll = () => activeEngine.setScroll(window.scrollY);
+    const onCancelGlide = () => activeEngine.cancelGlide();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!engine.isNearTop()) return;
+      if (!activeEngine.isNearTop()) return;
       if (document.body.style.overflow === 'hidden') return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        engine.stepSlide(1);
+        activeEngine.stepSlide(1);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        engine.stepSlide(-1);
+        activeEngine.stepSlide(-1);
       }
     };
 
@@ -180,21 +325,21 @@ export function WebGLHeroStage({
 
     const onPointerDown = (e: PointerEvent) => {
       if ((e.target as HTMLElement)?.closest('button, a')) return;
-      if (!engine.isNearTop()) return;
+      if (!activeEngine.isNearTop()) return;
       pointerActive = true;
       startX = e.clientX;
       startY = e.clientY;
-      engine.setDragging(true);
+      activeEngine.setDragging(true);
     };
 
     const onPointerUp = (e: PointerEvent) => {
       if (!pointerActive) return;
       pointerActive = false;
-      engine.setDragging(false);
+      activeEngine.setDragging(false);
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-        engine.stepSlide(dx < 0 ? 1 : -1);
+        activeEngine.stepSlide(dx < 0 ? 1 : -1);
       } else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
         const rect = stage.getBoundingClientRect();
         const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
@@ -202,7 +347,7 @@ export function WebGLHeroStage({
         if (relX > 0.36 && relX < 0.88 && relY > 0.24 && relY < 0.86) {
           const activeSlide = SLIDES[slideIdxRef.current];
           if (activeSlide) {
-            onOpenMenu({ section: SLIDE_TO_SECTION[activeSlide.id] ?? 'all' });
+            onOpenMenuRef.current({ section: SLIDE_TO_SECTION[activeSlide.id] ?? 'all' });
           }
         }
       }
@@ -210,18 +355,19 @@ export function WebGLHeroStage({
 
     const onPointerCancel = () => {
       pointerActive = false;
-      engine.setDragging(false);
+      activeEngine.setDragging(false);
     };
 
     stage.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
 
-    engine.init().catch((err) => {
-      console.error(err);
+    activeEngine.init().catch((err) => {
+      activateFallback(err);
     });
 
     return () => {
+      cancelled = true;
       ro.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('wheel', onCancelGlide);
@@ -230,14 +376,39 @@ export function WebGLHeroStage({
       stage.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
-      engine.dispose();
+      activeEngine.dispose();
       engineRef.current = null;
     };
-  }, [onOpenMenu]);
+  }, [webglFallback]);
 
   const slide = SLIDES[slideIdx] ?? SLIDES[0];
   const { upright, w } = viewportInfo;
   const arrowCenterLeft = w < 340 ? '39%' : w < 620 ? '47%' : '49.8%';
+  const petalPalette = FALLBACK_PETAL_COLORS[slide.id] ?? FALLBACK_PETAL_COLORS.rose;
+
+  const handleGoToSlide = (idx: number) => {
+    if (webglFallback || !engineRef.current) {
+      setSlideIdx(((idx % SLIDES.length) + SLIDES.length) % SLIDES.length);
+      return;
+    }
+    engineRef.current.goToSlide(idx);
+  };
+
+  const handleStepSlide = (dir: 1 | -1) => {
+    if (webglFallback || !engineRef.current) {
+      setSlideIdx((prev) => (prev + dir + SLIDES.length) % SLIDES.length);
+      return;
+    }
+    engineRef.current.stepSlide(dir);
+  };
+
+  const handleScrollToGather = () => {
+    if (webglFallback || !engineRef.current) {
+      onSkipToStore();
+      return;
+    }
+    engineRef.current.glideTo('finale');
+  };
 
   const activeProduct = products.find((p) => p.id === SLIDE_TO_PRODUCT_ID[slide.id]);
   const cityAvail = activeProduct?.cityAvailability[activeCity.id];
@@ -249,39 +420,164 @@ export function WebGLHeroStage({
   return (
     <section
       id="top"
-      className="main-scroll-track"
+      className={`main-scroll-track${webglFallback ? ' main-scroll-track--fallback' : ''}`}
       aria-label="SUNFLORA Interactive 6-Bouquet Showcase & Store Hero"
     >
       <div
         ref={stageRef}
-        className="sticky-stage"
+        className={`sticky-stage${webglFallback ? ' sticky-stage--fallback' : ''}`}
         aria-roledescription="carousel"
         aria-label="Fresh real-flower bouquets"
       >
-        {/* Raw WebGL2 canvas */}
-        <canvas ref={canvasRef} className="gl-canvas" aria-hidden="true" />
+        {/* WebGL2 canvas OR pure CSS floral/petal animated fallback */}
+        {webglFallback ? (
+          <div
+            aria-hidden="true"
+            data-testid="sunflora-css-fallback"
+            className="absolute inset-0 overflow-hidden transition-[background] duration-700 ease-out"
+            style={{
+              background: `radial-gradient(ellipse 72% 68% at 62% 48%, #ffffff 0%, ${slide.bg} 58%, #f3d5df 100%)`,
+            }}
+          >
+            {/* Soft slow-spinning botanical light rays */}
+            <div
+              className="sf-fallback-rays pointer-events-none absolute left-[62%] top-[52%] h-[115vmax] w-[115vmax] opacity-35"
+              style={{
+                background:
+                  'repeating-conic-gradient(from 0deg, rgba(255,255,255,0.65) 0deg 6deg, rgba(255,255,255,0) 6deg 22.5deg)',
+                maskImage: 'radial-gradient(circle, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 62%)',
+                WebkitMaskImage: 'radial-gradient(circle, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 62%)',
+              }}
+            />
 
-        {/* Intro centered wordmark */}
-        <div
-          ref={introLogoRef}
-          aria-hidden="true"
-          className="font-editorial"
-          style={{
-            position: 'absolute',
-            left: '50%',
-            top: '80%',
-            transform: 'translate(-50%, -50%)',
-            color: '#8C1D40',
-            fontWeight: 500,
-            fontSize: 'max(32px, calc(48 * var(--u)))',
-            letterSpacing: '-0.02em',
-            whiteSpace: 'nowrap',
-            pointerEvents: 'none',
-            zIndex: 15,
-          }}
-        >
-          sunflora.
-        </div>
+            {/* Giant translucent serif wordmark */}
+            <div
+              className="font-editorial pointer-events-none absolute inset-x-0 flex select-none items-center justify-center italic"
+              style={{
+                top: upright ? '26%' : '23%',
+                fontSize: upright ? 'clamp(72px, 21vw, 130px)' : 'clamp(140px, 16vw, 240px)',
+                fontWeight: 300,
+                lineHeight: 0.9,
+                letterSpacing: '-0.03em',
+                color: '#4E0F24',
+                opacity: 0.08,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {slide.giantWord}
+            </div>
+
+            {/* Ambient resting CSS botanical petals */}
+            {FALLBACK_RESTING_PETALS.map((p, idx) => (
+              <span
+                key={`rest-${idx}`}
+                className="sf-fallback-petal-rest pointer-events-none absolute"
+                style={
+                  {
+                    left: p.left,
+                    top: p.top,
+                    width: `${p.w}px`,
+                    height: `${p.h}px`,
+                    opacity: p.op,
+                    borderRadius: '68% 32% 60% 40% / 74% 38% 62% 26%',
+                    background: `radial-gradient(circle at 32% 28%, ${petalPalette[2]}, ${petalPalette[0]} 52%, ${petalPalette[1]} 100%)`,
+                    boxShadow: '0 10px 22px -12px rgba(78, 15, 36, 0.3)',
+                    filter: 'blur(0.4px)',
+                    '--petal-rot': p.rot,
+                    '--petal-dur': p.dur,
+                    '--petal-delay': p.delay,
+                  } as CSSProperties
+                }
+              />
+            ))}
+
+            {/* Drifting CSS flower petals */}
+            {FALLBACK_DRIFTING_PETALS.map((p, idx) => (
+              <span
+                key={`drift-${idx}`}
+                className={`${p.variant === 'a' ? 'sf-fallback-petal-a' : 'sf-fallback-petal-b'} pointer-events-none absolute -top-10`}
+                style={
+                  {
+                    left: p.left,
+                    width: `${p.w}px`,
+                    height: `${p.h}px`,
+                    borderRadius: '72% 28% 64% 36% / 70% 34% 66% 30%',
+                    background: `radial-gradient(circle at 30% 25%, ${petalPalette[2]}, ${petalPalette[0]} 55%, ${petalPalette[1]} 100%)`,
+                    boxShadow: '0 6px 14px -8px rgba(78, 15, 36, 0.28)',
+                    '--petal-opacity': String(p.op),
+                    '--petal-dur': p.dur,
+                    '--petal-delay': p.delay,
+                  } as CSSProperties
+                }
+              />
+            ))}
+
+            {/* Hero bouquet photography with CSS float & signature cathedral-arch framing */}
+            <div
+              className="pointer-events-none absolute flex items-end justify-center"
+              style={{
+                left: upright ? '50%' : '59%',
+                top: upright ? '24%' : '23.5%',
+                bottom: upright ? '44%' : '10.5%',
+                width: upright ? '68%' : '30%',
+                maxWidth: '420px',
+                transform: 'translateX(-50%)',
+              }}
+            >
+              <div className="sf-fallback-bouquet relative flex h-full w-full items-end justify-center">
+                <div
+                  key={slide.id}
+                  className="sf-bouquet-enter relative flex h-full w-full items-center justify-center overflow-hidden rounded-t-[999px] rounded-b-3xl bg-gradient-to-b from-white via-[#FBF7F4] to-[#F2E7E1] p-2.5 shadow-[0_32px_66px_-26px_rgba(42,16,25,0.42)] ring-1 ring-[#C89D7C]/50 sm:p-3"
+                >
+                  <div
+                    className={`flex h-full w-full items-end justify-center overflow-hidden rounded-t-[999px] rounded-b-2xl ${
+                      slide.backdrop === 'charcoal'
+                        ? 'bg-[#2a292d] p-2.5'
+                        : 'bg-white'
+                    }`}
+                  >
+                    <img
+                      src={slide.image}
+                      alt={`${slide.label} bouquet`}
+                      className="h-full w-full object-contain object-bottom"
+                    />
+                  </div>
+                </div>
+                {/* Soft contact shadow beneath arch frame */}
+                <div
+                  className="pointer-events-none absolute -bottom-3 left-1/2 h-7 w-3/4 -translate-x-1/2 rounded-full blur-xl"
+                  style={{ background: 'rgba(78, 15, 36, 0.2)' }}
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <canvas ref={canvasRef} className="gl-canvas" aria-hidden="true" />
+        )}
+
+        {/* Intro centered wordmark (WebGL2 only) */}
+        {!webglFallback && (
+          <div
+            ref={introLogoRef}
+            aria-hidden="true"
+            className="font-editorial"
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: '80%',
+              transform: 'translate(-50%, -50%)',
+              color: '#8C1D40',
+              fontWeight: 500,
+              fontSize: 'max(32px, calc(48 * var(--u)))',
+              letterSpacing: '-0.02em',
+              whiteSpace: 'nowrap',
+              pointerEvents: 'none',
+              zIndex: 15,
+            }}
+          >
+            sunflora.
+          </div>
+        )}
 
         {/* Unified Hero Layer — 01–06 Bloom Selector + Live WebGL2 Animation + Product Info */}
         <div
@@ -319,7 +615,7 @@ export function WebGLHeroStage({
                           type="button"
                           role="tab"
                           aria-selected={active}
-                          onClick={() => engineRef.current?.goToSlide(idx)}
+                          onClick={() => handleGoToSlide(idx)}
                           className={`relative pb-1.5 text-left whitespace-nowrap shrink-0 transition-colors ${
                             active
                               ? 'text-[#8C1D40]'
@@ -624,7 +920,7 @@ export function WebGLHeroStage({
               <button
                 type="button"
                 aria-label="Previous bouquet"
-                onClick={() => engineRef.current?.stepSlide(-1)}
+                onClick={() => handleStepSlide(-1)}
                 className="nav-arrow-btn arrow-prev text-[#8C1D40]"
                 style={{ width: '44px', height: '40px' }}
               >
@@ -641,7 +937,7 @@ export function WebGLHeroStage({
               <button
                 type="button"
                 aria-label="Next bouquet"
-                onClick={() => engineRef.current?.stepSlide(1)}
+                onClick={() => handleStepSlide(1)}
                 className="nav-arrow-btn arrow-next text-[#8C1D40]"
                 style={{ width: '44px', height: '40px' }}
               >
@@ -659,7 +955,7 @@ export function WebGLHeroStage({
 
             <button
               type="button"
-              onClick={() => engineRef.current?.glideTo('finale')}
+              onClick={handleScrollToGather}
               className="text-[#8C1D40]"
               style={{
                 background: 'transparent',
@@ -671,21 +967,22 @@ export function WebGLHeroStage({
                 whiteSpace: 'nowrap',
               }}
             >
-              Scroll to gather ↓
+              {webglFallback ? 'Explore Store ↓' : 'Scroll to gather ↓'}
             </button>
           </div>
         </div>
 
-        {/* Finale text layer */}
-        <div
-          ref={finaleLayerRef}
-          className="layer-full"
-          style={{
-            color: '#2D141C',
-            transform: 'translate3d(0, 100svh, 0)',
-            zIndex: 11,
-          }}
-        >
+        {/* Finale text layer (WebGL2 pinned scroll sequence) */}
+        {!webglFallback && (
+          <div
+            ref={finaleLayerRef}
+            className="layer-full"
+            style={{
+              color: '#2D141C',
+              transform: 'translate3d(0, 100svh, 0)',
+              zIndex: 11,
+            }}
+          >
           <h2
             ref={finaleH1Ref}
             className="font-editorial"
@@ -760,9 +1057,10 @@ export function WebGLHeroStage({
             </button>
           </div>
         </div>
+        )}
 
         {/* Invisible guard cover to prevent Chromium compositing stalls */}
-        <div className="chrome-guard-cover" aria-hidden="true" />
+        {!webglFallback && <div className="chrome-guard-cover" aria-hidden="true" />}
       </div>
     </section>
   );

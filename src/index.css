@@ -241,6 +241,11 @@
   background: #fdf0f4;
 }
 
+.main-scroll-track--fallback {
+  height: auto;
+  min-height: 100svh;
+}
+
 .sticky-stage {
   position: sticky;
   top: 0;
@@ -249,6 +254,114 @@
   overflow: clip;
   touch-action: pan-y;
   background: #fdf0f4;
+}
+
+.sticky-stage--fallback {
+  position: relative;
+  height: 100svh;
+  min-height: 680px;
+}
+
+/* Pure CSS floral/petal fallback animation when WebGL2 is unavailable */
+@keyframes sf-floral-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) scale(1.015);
+  }
+}
+
+@keyframes sf-floral-rays {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes sf-css-petal-drift-a {
+  0% {
+    transform: translate3d(0, -24px, 0) rotate(0deg) rotateY(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--petal-opacity, 0.72);
+  }
+  88% {
+    opacity: var(--petal-opacity, 0.72);
+  }
+  100% {
+    transform: translate3d(52px, 108svh, 0) rotate(240deg) rotateY(160deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sf-css-petal-drift-b {
+  0% {
+    transform: translate3d(0, -20px, 0) rotate(18deg) rotateX(0deg);
+    opacity: 0;
+  }
+  14% {
+    opacity: var(--petal-opacity, 0.68);
+  }
+  86% {
+    opacity: var(--petal-opacity, 0.68);
+  }
+  100% {
+    transform: translate3d(-44px, 108svh, 0) rotate(-210deg) rotateX(150deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sf-css-petal-sway {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--petal-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(14px, -12px, 0) rotate(calc(var(--petal-rot, 0deg) + 14deg));
+  }
+}
+
+.sf-fallback-bouquet {
+  animation: sf-floral-float 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sf-fallback-rays {
+  animation: sf-floral-rays 48s linear infinite;
+  will-change: transform;
+}
+
+.sf-fallback-petal-a {
+  animation: sf-css-petal-drift-a var(--petal-dur, 14s) linear var(--petal-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.sf-fallback-petal-b {
+  animation: sf-css-petal-drift-b var(--petal-dur, 16s) linear var(--petal-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.sf-fallback-petal-rest {
+  animation: sf-css-petal-sway var(--petal-dur, 7s) ease-in-out var(--petal-delay, 0s) infinite;
+  will-change: transform;
+}
+
+@keyframes sf-bouquet-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.sf-bouquet-enter {
+  animation: sf-bouquet-enter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .gl-canvas {
@@ -361,8 +474,18 @@
     transition: none;
   }
   .animate-sunflora-marquee,
-  .admin-shimmer::after {
+  .admin-shimmer::after,
+  .sf-fallback-bouquet,
+  .sf-fallback-rays,
+  .sf-fallback-petal-a,
+  .sf-fallback-petal-b,
+  .sf-fallback-petal-rest,
+  .sf-bouquet-enter {
     animation: none;
+  }
+  .sf-fallback-petal-a,
+  .sf-fallback-petal-b {
+    opacity: 0.35;
   }
 }
 
