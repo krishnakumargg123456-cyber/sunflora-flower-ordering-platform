@@ -276,16 +276,19 @@ export function EditorialHomepage({
 
   const featuredProducts = useMemo(() => {
     if (editFilter === 'featured') {
-      const preferredIds = [
-        'single-crimson-rose',
-        'double-blush-cream-peonies',
-        'velvet-rose-korean-bouquet',
-        'rose-chocolate-combo',
-      ];
+      const preferredIds =
+        homepageConfig?.featuredProductIds && homepageConfig.featuredProductIds.length > 0
+          ? homepageConfig.featuredProductIds
+          : [
+              'single-crimson-rose',
+              'double-blush-cream-peonies',
+              'velvet-rose-korean-bouquet',
+              'rose-chocolate-combo',
+            ];
       const picked = preferredIds
         .map((id) => products.find((p) => p.id === id))
         .filter((p): p is StoreProduct => Boolean(p));
-      return picked.length === 4 ? picked : products.slice(0, 4);
+      return picked.length >= 2 ? picked.slice(0, 4) : products.slice(0, 4);
     }
     if (editFilter === 'single') {
       return products.filter((p) => p.stemType === 'single').slice(0, 4);
@@ -297,7 +300,7 @@ export function EditorialHomepage({
       return products.filter((p) => p.stemType === 'bouquet').slice(0, 4);
     }
     return products.filter((p) => p.stemType === 'combo' || p.stemType === 'gift').slice(0, 4);
-  }, [products, editFilter]);
+  }, [products, editFilter, homepageConfig?.featuredProductIds]);
 
   const collectionCounts = useMemo(() => {
     return COLLECTIONS.reduce<Record<string, number>>((acc, col) => {
@@ -378,7 +381,7 @@ export function EditorialHomepage({
               <div className="flex items-center gap-3">
                 <span className="h-px w-9 bg-[#C89D7C]" />
                 <p className="text-[10.5px] font-semibold tracking-[0.26em] text-[#9E6B4F] uppercase">
-                  01 · Our Story &amp; Philosophy
+                  {homepageConfig?.heroBadge || '01 · Our Story & Philosophy'}
                 </p>
               </div>
 
@@ -443,10 +446,14 @@ export function EditorialHomepage({
               <div className="mt-8 flex flex-wrap items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => onOpenInfo('about')}
+                  onClick={() =>
+                    homepageConfig?.heroCtaTarget
+                      ? onOpenMenu({ section: homepageConfig.heroCtaTarget as MenuSectionId | 'all' })
+                      : onOpenInfo('about')
+                  }
                   className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-[#2D0613] to-[#6E1734] px-7 text-[11px] font-semibold tracking-[0.14em] text-white uppercase shadow-[0_14px_30px_-14px_rgba(78,15,36,0.65)] transition-all hover:-translate-y-0.5 hover:brightness-110"
                 >
-                  <span>Read Full Story</span>
+                  <span>{homepageConfig?.heroCtaText || 'Read Full Story'}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button

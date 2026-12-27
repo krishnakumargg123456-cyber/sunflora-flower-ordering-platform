@@ -42,6 +42,14 @@ interface FlowerMenuModalProps {
   activeCity: CityConfig;
   selectedPinZone: PinZoneInfo | null;
   products: StoreProduct[];
+  categories?: Array<{
+    id: string;
+    label: string;
+    shortLabel: string;
+    note?: string;
+    eyebrow?: string;
+    previewImage?: string;
+  }>;
   cartItems: CartItem[];
   wishlistIds: string[];
   onClose: () => void;
@@ -237,6 +245,7 @@ export function FlowerMenuModal({
   activeCity,
   selectedPinZone,
   products,
+  categories,
   cartItems,
   wishlistIds,
   onClose,
@@ -321,13 +330,31 @@ export function FlowerMenuModal({
     setScrollRatio(maxScroll > 0 ? Math.min(1, Math.max(0, el.scrollTop / maxScroll)) : 0);
   };
 
+  const menuSections = useMemo(() => {
+    if (!categories || categories.length === 0) return FLOWER_MENU_SECTIONS;
+    return categories.map((c) => {
+      const base = FLOWER_MENU_SECTIONS.find((s) => s.id === c.id);
+      return {
+        id: c.id as MenuSectionId,
+        label: c.label || base?.label || c.id,
+        shortLabel: c.shortLabel || c.label || base?.shortLabel || c.id,
+        note: c.note || base?.note || 'Hand-tied fresh blooms from SUNFLORA Mathura',
+        eyebrow: c.eyebrow || base?.eyebrow || 'Curated Collection',
+        previewImage:
+          c.previewImage ||
+          base?.previewImage ||
+          '/src/assets/images/natural_bouquet_roses_1798103517664.jpg',
+      };
+    });
+  }, [categories]);
+
   const sectionCounts = useMemo(() => {
     const map: Record<string, number> = { all: products.length };
-    for (const sec of FLOWER_MENU_SECTIONS) {
+    for (const sec of menuSections) {
       map[sec.id] = products.filter((p) => p.menuSection === sec.id).length;
     }
     return map;
-  }, [products]);
+  }, [products, menuSections]);
 
   const formatCounts = useMemo(() => {
     const map: Record<string, number> = { all: products.length };
@@ -416,11 +443,11 @@ export function FlowerMenuModal({
 
   const groupedSections =
     activeSection === 'all'
-      ? FLOWER_MENU_SECTIONS.map((sec) => ({
+      ? menuSections.map((sec) => ({
           section: sec,
           items: visibleProducts.filter((p) => p.menuSection === sec.id),
         })).filter((g) => g.items.length > 0)
-      : FLOWER_MENU_SECTIONS.filter((sec) => sec.id === activeSection).map((sec) => ({
+      : menuSections.filter((sec) => sec.id === activeSection).map((sec) => ({
           section: sec,
           items: visibleProducts,
         }));
@@ -807,7 +834,7 @@ export function FlowerMenuModal({
                 >
                   All ({products.length})
                 </button>
-                {FLOWER_MENU_SECTIONS.map((sec) => {
+                {menuSections.map((sec) => {
                   const active = activeSection === sec.id;
                   return (
                     <button

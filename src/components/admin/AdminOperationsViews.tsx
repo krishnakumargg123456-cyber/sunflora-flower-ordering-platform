@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Banknote,
   Check,
+  CheckCircle2,
   CreditCard,
   Download,
   Mail,
   Plus,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
   Star,
@@ -101,6 +105,7 @@ export function CategoriesView({ categories, onChanged, onToast }: { categories:
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [eyebrow, setEyebrow] = useState('Curated Collection');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -126,9 +131,38 @@ export function CategoriesView({ categories, onChanged, onToast }: { categories:
                 >
                   {c.active ? 'Active' : 'Hidden'}
                 </button>
-                <button type="button" onClick={async () => { await adminApi.deleteCategory(c.id); onToast('Category deleted'); await onChanged(); }} className="rounded-lg p-1 text-[#B43E54] hover:bg-[#FCEBED]">
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {confirmDeleteId === c.id ? (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const r = await adminApi.deleteCategory(c.id);
+                        setConfirmDeleteId(null);
+                        if (r.ok) { onToast(`Deleted "${c.title}"`); await onChanged(); }
+                        else onToast(r.error ?? 'Could not delete category');
+                      }}
+                      className="rounded-lg bg-[#B43E54] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#992F43]"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="rounded-lg border border-[#E9EAE7] px-2 py-0.5 text-[10px] font-medium text-[#858B98]"
+                    >
+                      No
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Delete ${c.title}`}
+                    onClick={() => setConfirmDeleteId(c.id)}
+                    className="rounded-lg p-1 text-[#B43E54] hover:bg-[#FCEBED]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -176,6 +210,7 @@ export function OrdersTableView({
   const [filter, setFilter] = useState<'all' | 'active' | 'paid' | 'cod' | 'cancelled'>('all');
   const [newStaffName, setNewStaffName] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
+  const [confirmAction, setConfirmAction] = useState<{ orderId: string; type: 'cancel' | 'refund' } | null>(null);
 
   const filtered = orders.filter((o) => {
     if (filter === 'active') return !o.cancelled && o.stageIndex < 6;
@@ -234,8 +269,70 @@ export function OrdersTableView({
                         <option value="">Assign Rider</option>
                         {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
-                      <button type="button" onClick={async () => { await adminApi.cancelOrder(ord.orderId, 'Admin cancelled'); onToast('Cancelled & stock restored'); await onChanged(); }} className="rounded-lg border border-[#B43E54]/30 px-2.5 py-1 text-[11px] font-medium text-[#B43E54] hover:bg-[#FCEBED]">Cancel</button>
-                      <button type="button" onClick={async () => { await adminApi.refundOrder(ord.orderId, ord.total, 'Admin refund'); onToast('Refund logged'); await onChanged(); }} className="inline-flex items-center gap-1 rounded-lg border border-[#E9EAE7] px-2.5 py-1 text-[11px] font-medium text-[#192238] hover:bg-[#F5F5F0]"><RotateCcw className="h-3 w-3" /> Refund</button>
+                      {confirmAction?.orderId === ord.orderId && confirmAction.type === 'cancel' ? (
+                        <div className="inline-flex items-center gap-1 rounded-lg border border-[#B43E54]/40 bg-[#FCEBED] px-2 py-0.5">
+                          <span className="text-[10px] font-semibold text-[#B43E54]">Cancel?</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await adminApi.cancelOrder(ord.orderId, 'Admin cancelled');
+                              setConfirmAction(null);
+                              onToast('Cancelled & stock restored');
+                              await onChanged();
+                            }}
+                            className="rounded bg-[#B43E54] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#992F43]"
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmAction(null)}
+                            className="px-1 text-[10px] font-medium text-[#858B98] hover:text-[#192238]"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmAction({ orderId: ord.orderId, type: 'cancel' })}
+                          className="rounded-lg border border-[#B43E54]/30 px-2.5 py-1 text-[11px] font-medium text-[#B43E54] hover:bg-[#FCEBED]"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                      {confirmAction?.orderId === ord.orderId && confirmAction.type === 'refund' ? (
+                        <div className="inline-flex items-center gap-1 rounded-lg border border-[#243B73]/30 bg-[#EEF3FE] px-2 py-0.5">
+                          <span className="text-[10px] font-semibold text-[#243B73]">Refund?</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await adminApi.refundOrder(ord.orderId, ord.total, 'Admin refund');
+                              setConfirmAction(null);
+                              onToast('Refund logged');
+                              await onChanged();
+                            }}
+                            className="rounded bg-[#243B73] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#1b2e5a]"
+                          >
+                            Yes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmAction(null)}
+                            className="px-1 text-[10px] font-medium text-[#858B98] hover:text-[#192238]"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmAction({ orderId: ord.orderId, type: 'refund' })}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E9EAE7] px-2.5 py-1 text-[11px] font-medium text-[#192238] hover:bg-[#F5F5F0]"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Refund
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -286,12 +383,62 @@ export function OrdersTableView({
 }
 
 export function InventoryView({ inventory, onChanged, onToast }: { inventory: InventoryItemRecord[]; onChanged: () => Promise<void>; onToast: (m: string) => void }) {
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'all' | 'low' | 'out'>('all');
+
+  const lowCount = inventory.filter((i) => i.stockQty > 0 && i.stockQty <= i.lowStockThreshold).length;
+  const outCount = inventory.filter((i) => i.stockQty === 0).length;
+  const filtered = inventory.filter((it) => {
+    if (filter === 'low' && !(it.stockQty > 0 && it.stockQty <= it.lowStockThreshold)) return false;
+    if (filter === 'out' && it.stockQty !== 0) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return it.name.toLowerCase().includes(q) || it.sku.toLowerCase().includes(q);
+  });
+
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-[26px] font-semibold text-[#192238]">Inventory ({inventory.length})</h1>
-        <p className="text-[13px] text-[#858B98]">Atomic stock controls, freshness alerts &amp; wastage logging.</p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-semibold text-[#192238]">Inventory ({inventory.length})</h1>
+          <p className="text-[13px] text-[#858B98]">Atomic stock controls, freshness alerts &amp; wastage logging.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {([
+            ['all', `All (${inventory.length})`],
+            ['low', `Low Stock (${lowCount})`],
+            ['out', `Out (${outCount})`],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={`rounded-xl px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
+                filter === key ? 'bg-[#243B73] text-white' : 'border border-[#E9EAE7] bg-white text-[#858B98] hover:text-[#192238]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <div className="relative w-52">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#858B98]" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search SKU or flower..."
+              className="h-8.5 w-full rounded-xl border border-[#E9EAE7] bg-white pl-8.5 pr-3 text-[12px] focus:border-[#243B73] focus:outline-none"
+            />
+          </div>
+        </div>
       </div>
+
+      {lowCount > 0 && (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#F2A34A]/45 bg-[#FEF5E9] px-4 py-3 text-[12px] text-[#7E4D0D]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#F2A34A]" />
+          <span><strong>{lowCount} item{lowCount === 1 ? '' : 's'}</strong> are at or below the low-stock alert threshold.</span>
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-2xl border border-[#E9EAE7] bg-white px-4">
         <table className="w-full min-w-[680px] border-collapse text-left text-[12.5px]">
           <thead>
@@ -304,10 +451,10 @@ export function InventoryView({ inventory, onChanged, onToast }: { inventory: In
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E9EAE7]">
-            {inventory.map((it) => {
+            {filtered.map((it) => {
               const low = it.stockQty <= it.lowStockThreshold;
               return (
-                <tr key={it.productId}>
+                <tr key={it.productId} className="hover:bg-[#F5F5F0]/55">
                   <td className="py-3 pr-3 font-medium text-[#192238]">{it.name}</td>
                   <td className="py-3 px-3 text-[11px] tabular-nums text-[#858B98]">{it.sku}</td>
                   <td className="py-3 px-3">
@@ -325,11 +472,11 @@ export function InventoryView({ inventory, onChanged, onToast }: { inventory: In
                   <td className="py-3 pl-3 text-right">
                     <div className="inline-flex gap-1.5">
                       {[5, 15].map((d) => (
-                        <button key={d} type="button" onClick={async () => { await adminApi.updateInventory(it.productId, { stockQty: it.stockQty + d, reason: 'restock' }); onToast(`+${d} added`); await onChanged(); }} className="rounded-lg bg-[#EDF6F2] px-2.5 py-1 text-[11px] font-semibold text-[#35725B]">
+                        <button key={d} type="button" onClick={async () => { await adminApi.updateInventory(it.productId, { stockQty: it.stockQty + d, reason: 'restock' }); onToast(`+${d} added`); await onChanged(); }} className="rounded-lg bg-[#EDF6F2] px-2.5 py-1 text-[11px] font-semibold text-[#35725B] hover:bg-[#d9ede4]">
                           +{d}
                         </button>
                       ))}
-                      <button type="button" onClick={async () => { await adminApi.updateInventory(it.productId, { wastageDelta: 1, reason: 'wastage' }); onToast('Logged 1 wastage'); await onChanged(); }} className="rounded-lg border border-[#B43E54]/30 px-2.5 py-1 text-[11px] font-medium text-[#B43E54]">
+                      <button type="button" onClick={async () => { await adminApi.updateInventory(it.productId, { wastageDelta: 1, reason: 'wastage' }); onToast('Logged 1 wastage'); await onChanged(); }} className="rounded-lg border border-[#B43E54]/30 px-2.5 py-1 text-[11px] font-medium text-[#B43E54] hover:bg-[#FCEBED]">
                         -1 Waste
                       </button>
                     </div>
@@ -339,6 +486,197 @@ export function InventoryView({ inventory, onChanged, onToast }: { inventory: In
             })}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+export function PaymentsLedgerView({
+  payments,
+  razorpayMode,
+  codEnabled,
+  codMaxAmount,
+}: {
+  payments: PaymentRecord[];
+  razorpayMode: string;
+  codEnabled: boolean;
+  codMaxAmount: number;
+}) {
+  const [filter, setFilter] = useState<'all' | 'paid' | 'cod_pending' | 'failed' | 'refunded'>('all');
+  const paidTotal = payments.filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount, 0);
+  const codTotal = payments.filter((p) => p.status === 'cod_pending').reduce((s, p) => s + p.amount, 0);
+  const refundedTotal = payments.filter((p) => p.status === 'refunded').reduce((s, p) => s + p.amount, 0);
+  const failedCount = payments.filter((p) => p.status === 'failed').length;
+
+  const filtered = payments.filter((p) => (filter === 'all' ? true : p.status === filter));
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-semibold text-[#192238]">Payments &amp; Settlements</h1>
+          <p className="text-[13px] text-[#858B98]">
+            Verified Razorpay transactions, doorstep COD ledger &amp; refund tracking.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-semibold">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF3FE] px-3 py-1 text-[#243B73]">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Razorpay: {razorpayMode.toUpperCase()}
+          </span>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${codEnabled ? 'bg-[#EDF6F2] text-[#35725B]' : 'bg-[#FCEBED] text-[#B43E54]'}`}>
+            <Banknote className="h-3.5 w-3.5" /> COD: {codEnabled ? `On (≤ ${fmtINR(codMaxAmount)})` : 'Off'}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: 'Online Collected', value: fmtINR(paidTotal), accent: '#5C9D83', bg: '#EDF6F2' },
+          { label: 'COD Pending', value: fmtINR(codTotal), accent: '#F2A34A', bg: '#FEF5E9' },
+          { label: 'Refunded Amount', value: fmtINR(refundedTotal), accent: '#8274D8', bg: '#F2F0FC' },
+          { label: 'Failed Attempts', value: failedCount, accent: '#B43E54', bg: '#FCEBED' },
+        ].map((card) => (
+          <div key={card.label} className="rounded-2xl border border-[#E9EAE7] bg-white p-5">
+            <p className="text-[11.5px] font-medium text-[#858B98]">{card.label}</p>
+            <p className="mt-2 text-[26px] font-bold tabular-nums" style={{ color: card.accent }}>
+              {card.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {([
+          ['all', 'All'],
+          ['paid', 'Paid'],
+          ['cod_pending', 'COD Pending'],
+          ['failed', 'Failed'],
+          ['refunded', 'Refunded'],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setFilter(key)}
+            className={`rounded-lg px-3.5 py-1.5 text-[11.5px] font-medium transition-colors ${
+              filter === key ? 'bg-[#243B73] text-white' : 'border border-[#E9EAE7] bg-white text-[#858B98]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-[#E9EAE7] bg-white px-4">
+        <table className="w-full min-w-[740px] border-collapse text-left text-[12.5px]">
+          <thead>
+            <tr className="border-b border-[#E9EAE7] text-[11px] font-semibold uppercase tracking-[0.06em] text-[#858B98]">
+              <th className="py-3.5 pr-3">Payment ID</th>
+              <th className="py-3.5 px-3">Order ID</th>
+              <th className="py-3.5 px-3">Method</th>
+              <th className="py-3.5 px-3">Gateway Ref</th>
+              <th className="py-3.5 px-3">Amount</th>
+              <th className="py-3.5 pl-3 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E9EAE7]">
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-12 text-center text-[#858B98]">
+                  No transactions match this filter.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((p) => (
+                <tr key={p.paymentId} className="hover:bg-[#F5F5F0]/55">
+                  <td className="py-3.5 pr-3 font-medium tabular-nums text-[#243B73]">{p.paymentId}</td>
+                  <td className="py-3.5 px-3 font-semibold tabular-nums text-[#192238]">{p.orderId}</td>
+                  <td className="py-3.5 px-3 uppercase text-[#858B98]">{p.method}</td>
+                  <td className="py-3.5 px-3 text-[11.5px] tabular-nums text-[#858B98]">
+                    {p.razorpayPaymentId || p.razorpayOrderId || 'Doorstep Cash / QR'}
+                  </td>
+                  <td className="py-3.5 px-3 font-bold tabular-nums text-[#192238]">{fmtINR(p.amount)}</td>
+                  <td className="py-3.5 pl-3 text-right">
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase ${
+                      p.status === 'paid'
+                        ? 'bg-[#EDF6F2] text-[#35725B]'
+                        : p.status === 'failed'
+                          ? 'bg-[#FCEBED] text-[#B43E54]'
+                          : p.status === 'refunded'
+                            ? 'bg-[#F2F0FC] text-[#6050BC]'
+                            : 'bg-[#FEF5E9] text-[#A86512]'
+                    }`}>
+                      {p.status}{p.webhookVerified ? ' · Verified' : ''}
+                    </span>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function CustomerSegmentsView({ customers, onSelectCustomer }: { customers: CustomerDto[]; onSelectCustomer: (c: CustomerDto) => void }) {
+  const vip = customers.filter((c) => c.totalSpent >= 2000);
+  const repeat = customers.filter((c) => c.totalOrders >= 2 && c.totalSpent < 2000);
+  const single = customers.filter((c) => c.totalOrders === 1);
+  const leads = customers.filter((c) => c.totalOrders === 0);
+  const total = Math.max(1, customers.length);
+
+  const segments = [
+    { name: 'VIP High-Value (₹2,000+)', desc: 'Top-spending loyal gifting patrons', list: vip, color: '#243B73', bg: '#EEF3FE' },
+    { name: 'Repeat Buyers (2+ Orders)', desc: 'Returning shoppers ideal for reminders', list: repeat, color: '#5C9D83', bg: '#EDF6F2' },
+    { name: 'First-Time Buyers', desc: 'Convert with SUNFLORA10 or seasonal drops', list: single, color: '#F2A34A', bg: '#FEF5E9' },
+    { name: 'Registered Prospects', desc: 'Signed-up Clerk accounts awaiting first order', list: leads, color: '#8274D8', bg: '#F2F0FC' },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-[26px] font-semibold text-[#192238]">Customer Segments</h1>
+        <p className="text-[13px] text-[#858B98]">Automated cohorts computed from live MongoDB order history.</p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {segments.map((seg) => {
+          const pct = customers.length ? Math.round((seg.list.length / total) * 100) : 0;
+          return (
+            <div key={seg.name} className="rounded-2xl border border-[#E9EAE7] bg-white p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-[15.5px] font-semibold text-[#192238]">{seg.name}</h2>
+                  <p className="mt-0.5 text-[12px] text-[#858B98]">{seg.desc}</p>
+                </div>
+                <span className="rounded-full px-3 py-1 text-[12px] font-bold tabular-nums" style={{ backgroundColor: seg.bg, color: seg.color }}>
+                  {seg.list.length}
+                </span>
+              </div>
+              <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#F5F5F0]">
+                <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: seg.color }} />
+              </div>
+              <div className="mt-2 flex items-center justify-between text-[11px] text-[#858B98]">
+                <span>{pct}% of customer base</span>
+                <span>LTV {fmtINR(seg.list.reduce((s, c) => s + c.totalSpent, 0))}</span>
+              </div>
+              {seg.list.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#E9EAE7] pt-3">
+                  {seg.list.slice(0, 4).map((c) => (
+                    <button
+                      key={c.userId}
+                      type="button"
+                      onClick={() => onSelectCustomer(c)}
+                      className="rounded-lg bg-[#F5F5F0] px-2.5 py-1 text-[11px] font-medium text-[#192238] hover:bg-[#EEF3FE] hover:text-[#243B73]"
+                    >
+                      {c.fullName || c.email}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

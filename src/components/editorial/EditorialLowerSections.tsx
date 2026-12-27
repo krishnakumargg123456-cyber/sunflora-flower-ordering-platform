@@ -102,10 +102,21 @@ export function EditorialLowerSections({
   const [showAllArticles, setShowAllArticles] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
 
-  // Live persisted guest reviews from backend
+  // Live persisted guest reviews & FAQs from backend
   const [reviews, setReviews] = useState<
-    Array<{ id: string; name: string; area: string; product: string; rating: number; text: string; date: string; verified?: boolean }>
-  >(() => SAMPLE_REVIEWS.map((r) => ({ ...r, verified: false })));
+    Array<{
+      id: string;
+      name: string;
+      area: string;
+      product: string;
+      rating: number;
+      text: string;
+      date: string;
+      verified?: boolean;
+      adminReply?: string | null;
+    }>
+  >(() => SAMPLE_REVIEWS.map((r) => ({ ...r, verified: false, adminReply: null })));
+  const [faqs, setFaqs] = useState<Array<{ q: string; a: string }>>(() => FAQS_LIST);
   const [reviewFormOpen, setReviewFormOpen] = useState(false);
   const [revName, setRevName] = useState('');
   const [revArea, setRevArea] = useState(activeCity.name);
@@ -120,6 +131,11 @@ export function EditorialLowerSections({
     void sunfloraApi.getReviews().then((res) => {
       if (!cancelled && res.ok && res.data?.reviews && res.data.reviews.length > 0) {
         setReviews(res.data.reviews);
+      }
+    });
+    void sunfloraApi.getFaqs().then((res) => {
+      if (!cancelled && res.ok && res.data?.faqs && res.data.faqs.length > 0) {
+        setFaqs(res.data.faqs);
       }
     });
     return () => {
@@ -659,10 +675,14 @@ export function EditorialLowerSections({
           </AnimatePresence>
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {reviews.slice(0, 6).map((rev) => (
-              <figure
+            {reviews.slice(0, 6).map((rev, idx) => (
+              <motion.figure
                 key={rev.id}
-                className="editorial-card-white flex flex-col justify-between p-7"
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: Math.min(idx * 0.06, 0.25), ease: EDITORIAL_EASE }}
+                className="editorial-card-white flex flex-col justify-between p-7 transition-transform duration-300 hover:-translate-y-1"
               >
                 <div>
                   <div className="mb-4 flex items-center justify-between gap-2">
@@ -678,12 +698,22 @@ export function EditorialLowerSections({
                   <blockquote className="font-editorial text-[20px] leading-[1.48] italic text-[#2A1019]">
                     “{rev.text}”
                   </blockquote>
+                  {rev.adminReply && rev.adminReply.trim().length > 0 && (
+                    <div className="mt-4 rounded-xl border border-[#C89D7C]/30 bg-[#FBF6F3] px-3.5 py-2.5">
+                      <p className="text-[9.5px] font-semibold tracking-[0.16em] text-[#8C1D40] uppercase">
+                        SUNFLORA Studio Reply
+                      </p>
+                      <p className="mt-1 text-[12px] leading-[1.55] text-[#450D20]/90">
+                        {rev.adminReply}
+                      </p>
+                    </div>
+                  )}
                 </div>
                 <figcaption className="mt-6 border-t border-[#C89D7C]/24 pt-4 text-[12px] text-[#6B4350]">
                   <span className="font-semibold text-[#450D20]">{rev.name}</span> · {rev.area}
                   <div className="mt-0.5 text-[10.5px] text-[#9E6B4F]">{rev.date}</div>
                 </figcaption>
-              </figure>
+              </motion.figure>
             ))}
           </div>
         </div>
@@ -717,7 +747,7 @@ export function EditorialLowerSections({
           </div>
 
           <div className="divide-y divide-[#E9DFD7] border-y border-[#E9DFD7] lg:col-span-8">
-            {FAQS_LIST.map((faq, idx) => {
+            {faqs.map((faq, idx) => {
               const isOpen = openFaqIdx === idx;
               return (
                 <div key={faq.q}>

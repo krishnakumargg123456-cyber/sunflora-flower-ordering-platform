@@ -125,16 +125,23 @@ function getEffectiveProducts(db: SunfloraDatabase) {
 }
 
 function getEffectiveCities(db: SunfloraDatabase) {
+  const topAnnouncement = db.announcementOverride || db.homepage?.announcementBar || '';
   return CITY_REGISTRY.map((c) => ({
     ...c,
-    announcements: db.announcementOverride
-      ? [db.announcementOverride, ...c.announcements.slice(1)]
+    supportEmail: db.storeSettings?.supportEmail || c.supportEmail,
+    supportHours: db.storeSettings?.supportHours || c.supportHours,
+    announcements: topAnnouncement
+      ? [topAnnouncement, ...c.announcements.slice(1)]
       : c.announcements,
     deliveryZones: c.deliveryZones.map((z) => {
       const ov = db.zoneOverrides[z.pincode];
-      if (!ov) return z;
+      const syncedFreeAbove = db.storeSettings?.freeDeliveryAbove ?? z.freeAbove;
+      if (!ov) {
+        return { ...z, freeAbove: syncedFreeAbove };
+      }
       return {
         ...z,
+        freeAbove: syncedFreeAbove,
         ...(ov.sameDay !== undefined ? { sameDay: ov.sameDay } : {}),
         ...(ov.deliveryFee !== undefined ? { deliveryFee: ov.deliveryFee } : {}),
         ...(ov.cutoff !== undefined ? { cutoff: ov.cutoff } : {}),
@@ -334,21 +341,24 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/config', (_req, res) => {
-  const city = getCityById('mathura', CITY_REGISTRY);
+  const db = readDb();
+  const city = getEffectiveCities(db)[0] ?? getCityById('mathura', CITY_REGISTRY);
   res.json({
     ok: true,
-    appName: 'SUNFLORA — Flowers, Gifts & Happiness',
+    appName: db.storeSettings?.storeName || 'SUNFLORA — Flowers, Gifts & Happiness',
     defaultCity: {
       id: city.id,
       name: city.name,
       state: city.state,
-      defaultPincode: city.defaultPincode,
-      supportEmail: city.supportEmail,
-      supportHours: city.supportHours,
+      defaultPincode: db.storeSettings?.defaultPincode || city.defaultPincode,
+      supportEmail: db.storeSettings?.supportEmail || city.supportEmail,
+      supportHours: db.storeSettings?.supportHours || city.supportHours,
     },
-    freeDeliveryAbove: 999,
+    freeDeliveryAbove: db.storeSettings?.freeDeliveryAbove ?? 999,
+    codEnabled: db.storeSettings?.codEnabled ?? true,
+    codMaxAmount: db.storeSettings?.codMaxAmount ?? 15000,
     clerkConfigured: isClerkConfigured(),
-    apiVersion: '1.0.0',
+    apiVersion: '1.2.0',
   });
 });
 
@@ -572,17 +582,20 @@ app.post('/api/contact', (req, res) => {
 app.get('/api/reviews', (_req, res) => {
   const db = readDb();
   const combined = [
-    ...db.reviews.map((r) => ({
-      id: r.id,
-      name: r.name,
-      area: r.area,
-      product: r.product,
-      rating: r.rating,
-      text: r.text,
-      date: new Date(r.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
-      verified: r.verified,
-    })),
-    ...SAMPLE_REVIEWS.map((s) => ({ ...s, verified: false })),
+    ...db.reviews
+      .filter((r) => (r.status ?? 'published') !== 'hidden')
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        area: r.area,
+        product: r.product,
+        rating: r.rating,
+        text: r.text,
+        adminReply: r.adminReply ?? null,
+        date: new Date(r.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
+        verified: r.verified,
+      })),
+    ...SAMPLE_REVIEWS.map((s) => ({ ...s, adminReply: null, verified: false })),
   ];
   res.json({ ok: true, total: combined.length, reviews: combined });
 });
@@ -1048,6 +1061,12 @@ function computeVerifiedOrderTotals(
   for (const item of rawItems) {
     const product = effectiveProducts.find((p) => p.id === item.productId);
     if (product) {
+      if (product.cityAvailability?.mathura && !product.cityAvailability.mathura.available) {
+        return {
+          ok: false as const,
+          error: `"${product.name}" is currently unavailable or unpublished.`,
+        };
+      }
       const unitPrice = product.price;
       subtotal += unitPrice * item.quantity;
       verifiedItems.push({
@@ -1160,18 +1179,21 @@ function findOrderAcrossUsers(
 }
 
 app.get('/api/payments/config', (_req, res) => {
+  const db = readDb();
   const rzp = getRazorpayKeys();
   res.json({
     ok: true,
     currency: 'INR',
-    codEnabled: true,
-    codMaxAmount: 15000,
+    codEnabled: db.storeSettings?.codEnabled ?? true,
+    codMaxAmount: db.storeSettings?.codMaxAmount ?? 15000,
     razorpayConfigured: rzp.configured,
     mode: rzp.mode,
     keyId: rzp.configured ? rzp.keyId : null,
     webhookConfigured: Boolean(rzp.webhookSecret),
-    supportedMethods: ['upi', 'card', 'netbanking', 'cod'],
-    freeDeliveryAbove: 999,
+    supportedMethods: (db.storeSettings?.codEnabled ?? true)
+      ? ['upi', 'card', 'netbanking', 'cod']
+      : ['upi', 'card', 'netbanking'],
+    freeDeliveryAbove: db.storeSettings?.freeDeliveryAbove ?? 999,
   });
 });
 
@@ -1229,10 +1251,18 @@ app.post('/api/orders/cod', optionalAuth, (req: AuthenticatedRequest, res) => {
     res.status(400).json({ ok: false, error: quote.error });
     return;
   }
-  if (quote.total > 15000) {
+  if (!(db.storeSettings?.codEnabled ?? true)) {
     res.status(400).json({
       ok: false,
-      error: 'Cash on Delivery is available up to ₹15,000. Please pay online for larger orders.',
+      error: 'Cash on Delivery is currently disabled by the studio. Please pay online.',
+    });
+    return;
+  }
+  const codLimit = db.storeSettings?.codMaxAmount ?? 15000;
+  if (quote.total > codLimit) {
+    res.status(400).json({
+      ok: false,
+      error: `Cash on Delivery is available up to ₹${codLimit.toLocaleString('en-IN')}. Please pay online for larger orders.`,
     });
     return;
   }

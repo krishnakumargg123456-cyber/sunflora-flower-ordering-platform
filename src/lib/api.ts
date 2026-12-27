@@ -350,6 +350,7 @@ export const sunfloraApi = {
         text: string;
         date: string;
         verified?: boolean;
+        adminReply?: string | null;
       }>;
     }>('/reviews'),
 

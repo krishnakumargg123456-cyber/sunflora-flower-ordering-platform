@@ -51,10 +51,12 @@ import {
   AnalyticsView,
   CategoriesView,
   CouponsView,
+  CustomerSegmentsView,
   CustomersView,
   InventoryView,
   MarketingHomepageView,
   OrdersTableView,
+  PaymentsLedgerView,
   ReportsSettingsLogsView,
   SupportReviewsView,
 } from './AdminOperationsViews';
@@ -120,11 +122,15 @@ export function AdminCommandCenter({
   const [mobileMenu, setMobileMenu] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [rzpMode, setRzpMode] = useState<'live' | 'test' | 'unconfigured'>('unconfigured');
   const [days, setDays] = useState(7);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerState>(null);
+  const [drawerConfirm, setDrawerConfirm] = useState<'cancel' | 'refund' | null>(null);
   const [autoOpenAddProduct, setAutoOpenAddProduct] = useState(false);
 
   const [storage, setStorage] = useState<StorageStatusInfo | null>(null);
@@ -176,7 +182,10 @@ export function AdminCommandCenter({
       onUnauthorized();
       return;
     }
-    if (healthRes.ok && healthRes.data?.storage) setStorage(healthRes.data.storage);
+    if (healthRes.ok && healthRes.data) {
+      if (healthRes.data.storage) setStorage(healthRes.data.storage);
+      if (healthRes.data.razorpayMode) setRzpMode(healthRes.data.razorpayMode);
+    }
     if (ovRes.ok && ovRes.data) {
       setOrders(ovRes.data.orders);
       setPayments(ovRes.data.payments ?? []);
@@ -208,6 +217,16 @@ export function AdminCommandCenter({
   const unreadCount = notifications.filter((n) => !n.read).length;
   const activeMeta = NAV_ITEMS.find((n) => n.id === activeTab) ?? NAV_ITEMS[0];
   const sections = ['Main', 'Commerce', 'Audience', 'Growth', 'System'];
+  const q = globalSearch.trim().toLowerCase();
+  const quickOrderHits = q
+    ? orders.filter((o) => o.orderId.toLowerCase().includes(q) || o.recipientName.toLowerCase().includes(q) || o.pincode.includes(q)).slice(0, 3)
+    : [];
+  const quickProductHits = q
+    ? products.filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)).slice(0, 3)
+    : [];
+  const quickCustomerHits = q
+    ? customers.filter((c) => (c.fullName || '').toLowerCase().includes(q) || c.email.toLowerCase().includes(q)).slice(0, 2)
+    : [];
 
   const renderSidebar = () => (
     <div className="flex h-full flex-col bg-[#11182E] text-white">
@@ -346,19 +365,65 @@ export function AdminCommandCenter({
               <span className="text-[#E9EAE7]">/</span>
               <span className="font-semibold text-[#192238]">{activeMeta.label}</span>
             </div>
-            <div className="relative hidden max-w-[260px] md:block">
+            <div className="relative hidden max-w-[280px] md:block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#858B98]" />
               <input
                 value={globalSearch}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => setGlobalSearch(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && globalSearch.trim()) {
-                    setActiveTab('orders');
+                  if (e.key === 'Escape') {
+                    setGlobalSearch('');
+                    setSearchFocused(false);
                   }
                 }}
-                placeholder="Search orders, flowers..."
-                className="h-9 w-56 rounded-xl border border-[#E9EAE7] bg-[#F5F5F0] pl-9 pr-3 text-[12px] text-[#192238] focus:border-[#243B73] focus:bg-white focus:outline-none"
+                placeholder="Search orders, flowers, buyers..."
+                className="h-9 w-64 rounded-xl border border-[#E9EAE7] bg-[#F5F5F0] pl-9 pr-3 text-[12px] text-[#192238] transition-all focus:border-[#243B73] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#628DEB]/15"
               />
+              {searchFocused && q && (
+                <div className="absolute left-0 right-0 z-50 mt-2 rounded-2xl border border-[#E9EAE7] bg-white p-2 shadow-2xl">
+                  {quickOrderHits.length === 0 && quickProductHits.length === 0 && quickCustomerHits.length === 0 ? (
+                    <p className="px-3 py-4 text-center text-[11.5px] text-[#858B98]">No matches for &ldquo;{globalSearch}&rdquo;</p>
+                  ) : (
+                    <div className="space-y-2 text-[12px]">
+                      {quickOrderHits.length > 0 && (
+                        <div>
+                          <p className="px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#858B98]">Orders</p>
+                          {quickOrderHits.map((o) => (
+                            <button key={o.orderId} type="button" onMouseDown={() => { setDrawer({ type: 'order', item: o }); setGlobalSearch(''); }} className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left hover:bg-[#F5F5F0]">
+                              <span className="font-semibold text-[#243B73]">{o.orderId}</span>
+                              <span className="text-[11px] text-[#858B98]">{o.recipientName}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {quickProductHits.length > 0 && (
+                        <div>
+                          <p className="px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#858B98]">Products</p>
+                          {quickProductHits.map((p) => (
+                            <button key={p.id} type="button" onMouseDown={() => { setDrawer({ type: 'product', item: p }); setGlobalSearch(''); }} className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left hover:bg-[#F5F5F0]">
+                              <img src={p.image} alt="" className="h-6 w-6 rounded-md object-cover" />
+                              <span className="truncate font-medium text-[#192238]">{p.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {quickCustomerHits.length > 0 && (
+                        <div>
+                          <p className="px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#858B98]">Customers</p>
+                          {quickCustomerHits.map((c) => (
+                            <button key={c.userId} type="button" onMouseDown={() => { setDrawer({ type: 'customer', item: c }); setGlobalSearch(''); }} className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left hover:bg-[#F5F5F0]">
+                              <span className="font-medium text-[#192238]">{c.fullName || 'Customer'}</span>
+                              <span className="truncate text-[10.5px] text-[#858B98]">{c.email}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -371,12 +436,51 @@ export function AdminCommandCenter({
               )}
             </AnimatePresence>
 
-            <span className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold xl:inline-flex ${
-              storage?.mode === 'mongodb-atlas' ? 'bg-[#EDF6F2] text-[#35725B]' : 'bg-[#FEF5E9] text-[#A86512]'
-            }`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${storage?.mode === 'mongodb-atlas' ? 'bg-[#5C9D83]' : 'bg-[#F2A34A]'}`} />
-              {storage?.mode === 'mongodb-atlas' ? 'Atlas Live' : activeCity.name}
-            </span>
+            <div className="relative hidden xl:block">
+              <button
+                type="button"
+                onClick={() => { setSyncOpen((s) => !s); setNotifOpen(false); setProfileOpen(false); }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-semibold transition-colors ${
+                  storage?.mode === 'mongodb-atlas'
+                    ? 'bg-[#EDF6F2] text-[#35725B] hover:bg-[#dceddf]'
+                    : 'bg-[#FEF5E9] text-[#A86512] hover:bg-[#fcebd2]'
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${storage?.mode === 'mongodb-atlas' ? 'bg-[#5C9D83]' : 'bg-[#F2A34A]'}`} />
+                {storage?.mode === 'mongodb-atlas' ? 'Atlas Synced' : 'Sync Health'}
+              </button>
+              {syncOpen && (
+                <div className="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-[#E9EAE7] bg-white p-4 shadow-2xl text-[12px]">
+                  <p className="font-semibold text-[#192238]">Website ↔ Admin Sync Check</p>
+                  <div className="mt-3 space-y-2">
+                    {[
+                      { label: 'Database', val: `${storage?.mode ?? 'local'} (${storage?.dbName ?? 'sunflora_db'})`, ok: Boolean(storage) },
+                      { label: 'Live Catalogue', val: `${products.length} products synced`, ok: products.length > 0 },
+                      { label: 'Categories', val: `${categories.length} linked`, ok: categories.length > 0 },
+                      { label: 'Orders', val: `${orders.length} records`, ok: true },
+                      { label: 'Razorpay Gateway', val: rzpMode.toUpperCase(), ok: rzpMode !== 'unconfigured' },
+                      { label: 'Homepage CMS', val: homepage ? 'Connected' : 'Pending', ok: Boolean(homepage) },
+                    ].map((row) => (
+                      <div key={row.label} className="flex items-center justify-between gap-2">
+                        <span className="text-[#858B98]">{row.label}</span>
+                        <span className={`font-semibold ${row.ok ? 'text-[#35725B]' : 'text-[#A86512]'}`}>{row.val}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await refreshAll(true);
+                      setSyncOpen(false);
+                      showToast('Website & Admin fully synced!');
+                    }}
+                    className="mt-3 w-full rounded-xl bg-[#243B73] py-2 text-[11.5px] font-semibold text-white hover:bg-[#1b2e5a]"
+                  >
+                    Verify &amp; Sync Storefront
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -404,7 +508,7 @@ export function AdminCommandCenter({
             </button>
 
             <div className="relative">
-              <button type="button" onClick={() => { setNotifOpen((o) => !o); setProfileOpen(false); }} className="relative rounded-xl border border-[#E9EAE7] p-2 text-[#858B98] hover:bg-[#F5F5F0] hover:text-[#192238]">
+              <button type="button" aria-label="Notifications" onClick={() => { setNotifOpen((o) => !o); setProfileOpen(false); setSyncOpen(false); }} className="relative rounded-xl border border-[#E9EAE7] p-2 text-[#858B98] hover:bg-[#F5F5F0] hover:text-[#192238]">
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#8274D8] px-1 text-[9px] font-bold text-white">
@@ -433,7 +537,8 @@ export function AdminCommandCenter({
             <div className="relative">
               <button
                 type="button"
-                onClick={() => { setProfileOpen((o) => !o); setNotifOpen(false); }}
+                aria-label="Admin profile menu"
+                onClick={() => { setProfileOpen((o) => !o); setNotifOpen(false); setSyncOpen(false); }}
                 className="flex items-center gap-2 rounded-xl border border-[#E9EAE7] py-1 pl-1.5 pr-2.5 hover:bg-[#F5F5F0]"
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#243B73] text-[11px] font-bold text-white uppercase">
@@ -482,7 +587,7 @@ export function AdminCommandCenter({
                   />
                 )}
                 {activeTab === 'analytics' && <AnalyticsView data={dashboard} days={days} onChangeDays={setDays} />}
-                {(activeTab === 'orders' || activeTab === 'payments') && (
+                {activeTab === 'orders' && (
                   <OrdersTableView
                     orders={orders}
                     staff={staff}
@@ -491,6 +596,14 @@ export function AdminCommandCenter({
                     onSelectOrder={(item) => setDrawer({ type: 'order', item })}
                     onChanged={() => refreshAll(true)}
                     onToast={showToast}
+                  />
+                )}
+                {activeTab === 'payments' && (
+                  <PaymentsLedgerView
+                    payments={payments}
+                    razorpayMode={rzpMode}
+                    codEnabled={settings?.codEnabled ?? true}
+                    codMaxAmount={settings?.codMaxAmount ?? 15000}
                   />
                 )}
                 {activeTab === 'products' && (
@@ -507,8 +620,11 @@ export function AdminCommandCenter({
                 )}
                 {activeTab === 'categories' && <CategoriesView categories={categories} onChanged={() => refreshAll(true)} onToast={showToast} />}
                 {activeTab === 'inventory' && <InventoryView inventory={inventory} onChanged={() => refreshAll(true)} onToast={showToast} />}
-                {(activeTab === 'customers' || activeTab === 'segments') && (
+                {activeTab === 'customers' && (
                   <CustomersView customers={customers} onSelectCustomer={(item) => setDrawer({ type: 'customer', item })} />
+                )}
+                {activeTab === 'segments' && (
+                  <CustomerSegmentsView customers={customers} onSelectCustomer={(item) => setDrawer({ type: 'customer', item })} />
                 )}
                 {activeTab === 'marketing' && <MarketingHomepageView homepage={homepage} banners={banners} onChanged={() => refreshAll(true)} onToast={showToast} />}
                 {activeTab === 'coupons' && <CouponsView coupons={coupons} onChanged={() => refreshAll(true)} onToast={showToast} />}
@@ -524,7 +640,7 @@ export function AdminCommandCenter({
       {/* Right-Side Detail Drawer */}
       <AnimatePresence>
         {drawer && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[65] flex justify-end bg-[#11182E]/35 backdrop-blur-[1px]" onClick={() => setDrawer(null)}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[65] flex justify-end bg-[#11182E]/35 backdrop-blur-[1px]" onClick={() => { setDrawer(null); setDrawerConfirm(null); }}>
             <motion.aside
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
@@ -537,7 +653,7 @@ export function AdminCommandCenter({
                 <h3 className="text-[16px] font-semibold text-[#192238]">
                   {drawer.type === 'order' ? `Order ${drawer.item.orderId}` : drawer.type === 'product' ? 'Product Details' : 'Customer Profile'}
                 </h3>
-                <button type="button" onClick={() => setDrawer(null)} className="rounded-lg p-1.5 hover:bg-[#F5F5F0]"><X className="h-4 w-4" /></button>
+                <button type="button" aria-label="Close detail drawer" onClick={() => { setDrawer(null); setDrawerConfirm(null); }} className="rounded-lg p-1.5 hover:bg-[#F5F5F0]"><X className="h-4 w-4" /></button>
               </div>
               <div className="atelier-scroll flex-1 space-y-4 overflow-y-auto p-6 text-[13px]">
                 {drawer.type === 'order' && (
@@ -563,7 +679,99 @@ export function AdminCommandCenter({
                       <span>Total</span>
                       <span className="tabular-nums text-[#243B73]">{fmtINR(drawer.item.total)}</span>
                     </div>
-                    <p className="text-[12px] text-[#858B98]">Stage: <strong className="text-[#192238]">{drawer.item.cancelled ? 'Cancelled' : ORDER_STAGES[drawer.item.stageIndex]}</strong></p>
+                    {!drawer.item.cancelled && (
+                      <div className="space-y-2.5 rounded-xl border border-[#E9EAE7] bg-[#F5F5F0]/70 p-4">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#858B98]">Update Order Stage</p>
+                        <select
+                          value={drawer.item.stageIndex}
+                          onChange={async (e) => {
+                            const nextIdx = Number(e.target.value);
+                            const r = await sunfloraApi.updateOrderStage(drawer.item.orderId, nextIdx);
+                            if (r.ok && r.data?.order) {
+                              setDrawer({ type: 'order', item: r.data.order });
+                              showToast(`Order → ${ORDER_STAGES[nextIdx]}`);
+                              await refreshAll(true);
+                            }
+                          }}
+                          className="h-9 w-full rounded-xl border border-[#E9EAE7] bg-white px-3 text-[12px] font-medium text-[#192238]"
+                        >
+                          {ORDER_STAGES.map((st, idx) => (
+                            <option key={st} value={idx}>{idx + 1}. {st}</option>
+                          ))}
+                        </select>
+                        <div className="flex gap-2 pt-1">
+                          {drawerConfirm === 'cancel' ? (
+                            <div className="flex flex-1 items-center justify-between gap-2 rounded-xl border border-[#B43E54]/40 bg-[#FCEBED] px-3 py-1.5">
+                              <span className="text-[11px] font-semibold text-[#B43E54]">Cancel order?</span>
+                              <div className="flex gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await adminApi.cancelOrder(drawer.item.orderId, 'Cancelled from detail drawer');
+                                    showToast(`Cancelled ${drawer.item.orderId}`);
+                                    setDrawerConfirm(null);
+                                    setDrawer(null);
+                                    await refreshAll(true);
+                                  }}
+                                  className="rounded-lg bg-[#B43E54] px-2.5 py-1 text-[10.5px] font-semibold text-white hover:bg-[#992F43]"
+                                >
+                                  Yes
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDrawerConfirm(null)}
+                                  className="rounded-lg bg-white px-2.5 py-1 text-[10.5px] font-medium text-[#858B98]"
+                                >
+                                  No
+                                </button>
+                              </div>
+                            </div>
+                          ) : drawerConfirm === 'refund' ? (
+                            <div className="flex flex-1 items-center justify-between gap-2 rounded-xl border border-[#243B73]/30 bg-[#EEF3FE] px-3 py-1.5">
+                              <span className="text-[11px] font-semibold text-[#243B73]">Log {fmtINR(drawer.item.total)} refund?</span>
+                              <div className="flex gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await adminApi.refundOrder(drawer.item.orderId, drawer.item.total, 'Refund from detail drawer');
+                                    showToast('Refund logged');
+                                    setDrawerConfirm(null);
+                                    await refreshAll(true);
+                                  }}
+                                  className="rounded-lg bg-[#243B73] px-2.5 py-1 text-[10.5px] font-semibold text-white hover:bg-[#1b2e5a]"
+                                >
+                                  Yes
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDrawerConfirm(null)}
+                                  className="rounded-lg bg-white px-2.5 py-1 text-[10.5px] font-medium text-[#858B98]"
+                                >
+                                  No
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setDrawerConfirm('cancel')}
+                                className="flex-1 rounded-xl border border-[#B43E54]/35 bg-white py-2 text-[11.5px] font-semibold text-[#B43E54] hover:bg-[#FCEBED]"
+                              >
+                                Cancel Order
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDrawerConfirm('refund')}
+                                className="flex-1 rounded-xl bg-[#243B73] py-2 text-[11.5px] font-semibold text-white hover:bg-[#1b2e5a]"
+                              >
+                                Log Refund
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
 
@@ -580,6 +788,30 @@ export function AdminCommandCenter({
                       <p><strong>Freshness:</strong> {drawer.item.freshnessInfo || 'Morning-cut daily'}</p>
                       <p><strong>Variants:</strong> {drawer.item.variants?.length ?? 0}</p>
                       <p><strong>Status:</strong> {drawer.item.status ?? 'published'}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextStatus = drawer.item.status === 'archived' ? 'published' : 'archived';
+                          const r = await adminApi.updateProduct(drawer.item.id, { status: nextStatus, available: nextStatus === 'published' });
+                          if (r.ok && r.data?.product) {
+                            setDrawer({ type: 'product', item: r.data.product });
+                            showToast(nextStatus === 'archived' ? 'Unpublished from site' : 'Published live!');
+                            await refreshAll(true);
+                          }
+                        }}
+                        className="flex-1 rounded-xl bg-[#243B73] py-2.5 text-[12px] font-semibold text-white hover:bg-[#1b2e5a]"
+                      >
+                        {drawer.item.status === 'archived' ? 'Publish Live' : 'Unpublish'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.open('/', '_blank')}
+                        className="flex-1 rounded-xl border border-[#E9EAE7] bg-white py-2.5 text-[12px] font-semibold text-[#192238] hover:bg-[#F5F5F0]"
+                      >
+                        View Storefront
+                      </button>
                     </div>
                   </>
                 )}

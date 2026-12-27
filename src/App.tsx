@@ -235,6 +235,10 @@ export default function App() {
   const [giftFinderOpen, setGiftFinderOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminUrl());
+  // Sync categories from live MongoDB so custom admin categories reflect in Flower Shop
+  const [liveCategories, setLiveCategories] = useState<
+    Array<{ id: string; label: string; shortLabel: string; note?: string; eyebrow?: string; previewImage?: string }>
+  >([]);
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigDto | null>(null);
   const [activeBanners, setActiveBanners] = useState<BannerDto[]>([]);
   const [infoTab, setInfoTab] = useState<InfoModalTab>(null);
@@ -349,15 +353,19 @@ export default function App() {
     [isSignedIn, clerkConfigured, setPendingFeatureLabel, setReturnTo, navigateAuth]
   );
 
-  // Hydrate & live-sync catalog, cities, and homepage CMS from SUNFLORA Express/MongoDB backend
+  // Hydrate & live-sync catalog, categories, cities, and homepage CMS from SUNFLORA Express/MongoDB backend
   const refreshStorefrontFromServer = useCallback(async () => {
-    const [prodRes, cityRes, hpRes] = await Promise.all([
+    const [prodRes, catRes, cityRes, hpRes] = await Promise.all([
       sunfloraApi.getProducts({}),
+      sunfloraApi.getCategories(),
       sunfloraApi.getCities(),
       adminApi.getPublicHomepage(),
     ]);
     if (prodRes.ok && prodRes.data?.products && prodRes.data.products.length > 0) {
       setCatalogProducts(prodRes.data.products);
+    }
+    if (catRes.ok && catRes.data?.categories && catRes.data.categories.length > 0) {
+      setLiveCategories(catRes.data.categories);
     }
     if (cityRes.ok && cityRes.data?.cities && cityRes.data.cities.length > 0) {
       setCityRegistry(cityRes.data.cities);
@@ -856,6 +864,7 @@ export default function App() {
           activeCity={activeCity}
           selectedPinZone={selectedPinZone}
           products={cityProducts}
+          categories={liveCategories}
           cartItems={cartItems}
           wishlistIds={wishlistIds}
           onClose={() => setMenuOpen(false)}

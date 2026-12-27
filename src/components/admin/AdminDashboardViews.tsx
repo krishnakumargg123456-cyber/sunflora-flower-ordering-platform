@@ -618,6 +618,8 @@ export function ProductsManagerView({
   const [variants, setVariants] = useState<ProductVariantDto[]>([]);
   const [saving, setSaving] = useState(false);
   const [historyOpen, setHistoryOpen] = useState<{ name: string; items: PriceHistoryDto[] } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<AdminProductDto | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   useEffect(() => {
     if (autoOpenCreate) {
@@ -847,6 +849,7 @@ export function ProductsManagerView({
                       <button
                         type="button"
                         title="Price History"
+                        aria-label={`Price history for ${p.name}`}
                         onClick={async () => {
                           const res = await adminApi.getPriceHistory(p.id);
                           if (res.ok && res.data) setHistoryOpen({ name: p.name, items: res.data.history });
@@ -855,15 +858,16 @@ export function ProductsManagerView({
                       >
                         <History className="h-3.5 w-3.5" />
                       </button>
-                      <button type="button" title="Quick View" onClick={() => onSelectProduct(p)} className="rounded-lg p-1.5 text-[#858B98] hover:bg-[#F5F5F0] hover:text-[#243B73]">
+                      <button type="button" title="Quick View" aria-label={`Quick view ${p.name}`} onClick={() => onSelectProduct(p)} className="rounded-lg p-1.5 text-[#858B98] hover:bg-[#F5F5F0] hover:text-[#243B73]">
                         <Eye className="h-3.5 w-3.5" />
                       </button>
-                      <button type="button" title="Edit" onClick={() => openEdit(p)} className="rounded-lg p-1.5 text-[#243B73] hover:bg-[#EEF3FE]">
+                      <button type="button" title="Edit" aria-label={`Edit ${p.name}`} onClick={() => openEdit(p)} className="rounded-lg p-1.5 text-[#243B73] hover:bg-[#EEF3FE]">
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
                         title="Duplicate"
+                        aria-label={`Duplicate ${p.name}`}
                         onClick={async () => {
                           const r = await adminApi.duplicateProduct(p.id);
                           if (r.ok) { onToast('Duplicated as draft'); await onChanged(); }
@@ -875,6 +879,7 @@ export function ProductsManagerView({
                       <button
                         type="button"
                         title="Archive / Publish"
+                        aria-label={p.status === 'archived' ? `Publish ${p.name}` : `Archive ${p.name}`}
                         onClick={async () => {
                           const next = p.status === 'archived' ? 'published' : 'archived';
                           const r = await adminApi.updateProduct(p.id, { status: next, available: next === 'published' });
@@ -887,10 +892,8 @@ export function ProductsManagerView({
                       <button
                         type="button"
                         title="Delete"
-                        onClick={async () => {
-                          const r = await adminApi.deleteProduct(p.id);
-                          if (r.ok) { onToast(`Deleted "${p.name}"`); await onChanged(); }
-                        }}
+                        aria-label={`Delete ${p.name}`}
+                        onClick={() => setConfirmDelete(p)}
                         className="rounded-lg p-1.5 text-[#B43E54] hover:bg-[#FCEBED]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1025,6 +1028,73 @@ export function ProductsManagerView({
                 </button>
               </div>
             </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {confirmDelete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[75] flex items-center justify-center bg-[#11182E]/55 p-4 backdrop-blur-xs"
+            onClick={() => !deleteBusy && setConfirmDelete(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 6 }}
+              transition={{ duration: 0.2, ease: EASE }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl border border-[#E9EAE7] bg-white p-6 shadow-2xl"
+            >
+              <div className="flex items-start gap-3.5">
+                <img
+                  src={confirmDelete.image}
+                  alt={confirmDelete.name}
+                  className="h-14 w-14 shrink-0 rounded-xl border border-[#E9EAE7] object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[16px] font-semibold text-[#192238]">Delete Product?</h3>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#858B98]">
+                    <span className="font-semibold text-[#192238]">{confirmDelete.name}</span> ({confirmDelete.category}) will be removed from MongoDB and the live storefront. Past order snapshots remain safe.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={deleteBusy}
+                  onClick={() => setConfirmDelete(null)}
+                  className="rounded-xl border border-[#E9EAE7] px-4 py-2 text-[12px] font-medium text-[#858B98] hover:bg-[#F5F5F0]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deleteBusy}
+                  onClick={async () => {
+                    setDeleteBusy(true);
+                    const r = await adminApi.deleteProduct(confirmDelete.id);
+                    setDeleteBusy(false);
+                    if (r.status === 401 || r.status === 503) return onUnauthorized();
+                    if (r.ok) {
+                      onToast(`Deleted "${confirmDelete.name}"`);
+                      setConfirmDelete(null);
+                      await onChanged();
+                    } else {
+                      onToast(r.error ?? 'Could not delete product');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#B43E54] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#992F43] disabled:opacity-60"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deleteBusy ? 'Deleting…' : 'Delete Product'}</span>
+                </button>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
